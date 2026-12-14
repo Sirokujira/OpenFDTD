@@ -201,7 +201,8 @@ HDM (既定) で HDF5 スナップショットが device メモリを host か�
 触ったら実機で HDM のまま一度走らせること。
 TPA の透過率測定 (`cuda*/solve.cu` の `tpaMon`) も同じ種類で、2026-11 に
 `field_at()` で 1 要素を device から写すよう直した (実機未確認)。
-手順と合格基準は README の「実機 GPU での確認手順」。
+手順と合格基準は README の「実機 GPU での確認手順」
+(`sh data/sample/gpu_check.sh <bin> <作業>` で一括実行できる)。
 
 Windows は vcpkg (`hdf5[core,zlib]:x64-windows-static-md`)。szip は libaec の 429 で
 落ちるため使わない。`build-cuda` は distro の `nvidia-cuda-toolkit` と gcc の組み合わせに

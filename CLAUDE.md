@@ -86,5 +86,6 @@ UM では出ないので CI では検出できない種類の不具合。GPU 側
 実機で一度は HDM (既定) のまま走らせること。
 TPA の透過率測定 (`cuda*/solve.cu` の `tpaMon`) も同じ種類で、2026-11 に
 `field_at()` で 1 要素を device から写すよう直した (実機未確認)。
-手順と合格基準は README の「実機 GPU での確認手順」。
+手順と合格基準は README の「実機 GPU での確認手順」
+(`sh data/sample/gpu_check.sh <bin> <作業>` で一括実行できる)。
 タグ `v*` push で Release にバイナリ添付。

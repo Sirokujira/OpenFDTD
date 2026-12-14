@@ -539,6 +539,15 @@ CI は `-cpu` でしか走らないので、`cuda/` / `cuda_mpi/` を変更し�
 場の配列が device にだけあるため、host から読むコードがあるとここでしか
 落ちません (HDF5 スナップショットと TPA の透過率測定で実際にありました)。
 
+まとめて走らせるには `data/sample/gpu_check.sh` を使います (下の 1〜3 に加えて
+`-cpu` との透過率の比較までを行い、`<作業>/gpu_check_summary.txt` に結果を残します。
+MPI のランチャは `mpirun` / `mpiexec` を自動で選びます):
+
+```sh
+sh data/sample/gpu_check.sh /path/to/bin /tmp/gpu-check   # 最後に "GPU check passed"
+```
+
+個別に走らせる場合の内訳は次のとおりです。
 Windows では Git Bash で実行します (`sh` / `awk` / `grep` / `cmp` を使います)。
 MS-MPI の `mpiexec` は `--oversubscribe` を受け付けないので、`MPIRUN_OPTS` に
 空白 1 文字を渡して既定のオプションを消します。
