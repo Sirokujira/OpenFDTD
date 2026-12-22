@@ -68,6 +68,9 @@ done
 for key in frequency1 frequency2; do
 	d="$WORK/no_$key"
 	mkdir -p "$d"
+	# 前回の結果を消す (同じ作業ディレクトリで再実行したとき、ソルバーが起動しなくても
+	# 古い ofd.log の "normal end" で合格してしまう)
+	rm -f "$d"/*.log "$d/ofd.out"
 	sed -e 's/^solver = .*/solver = 20 10 0/' -e "/^$key/d" "$SRCDIR/dipole.ofd" > "$d/run.ofd"
 	(cd "$d" && "$OFD" -n 1 run.ofd > sol.txt 2>&1) || true
 	(cd "$d" && "$POST" -n 1 run.ofd > post.txt 2>&1) || true

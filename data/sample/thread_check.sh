@@ -69,6 +69,9 @@ for run in dipole sphere debye pml_reflection tpa_slab dipole_couple vector_loss
 		d="$WORK/$tag/n$n"
 		mkdir -p "$d"
 		cp "$SRCDIR/$b.ofd" "$d/run.ofd"
+		# 前回の結果を消す (同じ作業ディレクトリで再実行したとき、ソルバーが起動しなくても
+		# 古い ofd.log の "normal end" で合格してしまう)
+		rm -f "$d"/*.log "$d/ofd.out"
 		# $LAUNCHER / $EXTRA / $opt は複数語に分解させたいので意図的にクォートしない
 		(cd "$d" && $LAUNCHER "$OFD" $EXTRA $opt -n $n run.ofd > /dev/null 2>&1) || true
 		grep -q "normal end" "$d/ofd.log" || { echo "*** $tag : solver failed (-n $n)" >&2; status=1; continue 2; }

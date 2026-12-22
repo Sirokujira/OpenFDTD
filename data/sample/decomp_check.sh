@@ -114,6 +114,9 @@ for b in dipole sphere dipole_couple loop_load pbc pbc_yz pml_reflection tpa_hal
 		else
 			cp "$SRCDIR/$b.ofd" "$d/run.ofd"
 		fi
+		# 前回の結果を消す (同じ作業ディレクトリで再実行したとき、ソルバーが起動しなくても
+		# 古い ofd.log の "normal end" で合格してしまう)
+		rm -f "$d"/*.log "$d/ofd.out"
 		# $MPIRUN_OPTS / $EXTRA / $p は複数語に分解させたいので意図的にクォートしない
 		(cd "$d" && $MPIRUN $MPIRUN_OPTS -n "$n" "$OFD" $EXTRA -p $p -n 1 run.ofd > /dev/null 2>&1) || true
 		if ! grep -q "normal end" "$d/ofd.log" 2>/dev/null; then

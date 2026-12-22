@@ -23,7 +23,7 @@
 # (MS-MPI) があればそれを (オプション無しで) 使う。MPIRUN / MPIRUN_OPTS で上書きできる。
 #
 # 環境変数:
-#   GPU_ARGS  … 全 GPU 実行に足すオプション (例: "-device 1")。既定は空
+#   CUDA_VISIBLE_DEVICES … 使う GPU を選ぶ (CUDA の標準の変数。-device は ofd_cuda_mpi に無い)
 #   DECOMP_LIST … 4 / 5 の分割 (既定: "1 1 1;1 1 2;2 1 1;1 2 1")
 #
 # 結果は <作業ディレクトリ>/gpu_check_summary.txt にも書く。不具合の報告には
@@ -40,7 +40,6 @@ mkdir -p "${2:-gpu-check}" || exit 2
 WORK="$(cd "${2:-gpu-check}" && pwd)"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SUMMARY="$WORK/gpu_check_summary.txt"
-GARGS="${GPU_ARGS:-}"
 
 exe() {
 	if [ -f "$BIN/$1.exe" ]; then echo "$BIN/$1.exe"
@@ -85,7 +84,6 @@ say "bin      : $BIN"
 say "ofd_cuda : $CUDA"
 say "cuda_mpi : ${CUDA_MPI:-(無し)}"
 say "mpirun   : ${MPIRUN:-(無し)} ${MPIRUN_OPTS:-}"
-say "GPU_ARGS : $GARGS"
 if command -v nvidia-smi > /dev/null 2>&1; then
 	nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2>/dev/null |
 		sed 's/^/gpu      : /' | tee -a "$SUMMARY"
@@ -97,10 +95,12 @@ fail=0
 run() {
 	name="$1"
 	shift
-	if "$@" > "$WORK/$name.txt" 2>&1; then
+	rc=0
+	"$@" > "$WORK/$name.txt" 2>&1 || rc=$?
+	if [ "$rc" -eq 0 ]; then
 		r=PASS
 	else
-		r=FAIL
+		r="FAIL (exit $rc)"
 		fail=1
 	fi
 	say "[$r] $name"
@@ -108,8 +108,8 @@ run() {
 }
 
 # 1-3. TPA の解析解 (平面波 + TPA + 観測点。透過率測定が device の E を読む経路)
-run tpa_hdm env OFD_ARGS="$GARGS" sh "$HERE/tpa_slab_check.sh" "$CUDA" "$WORK/tpa_hdm"
-run tpa_um  env OFD_ARGS="$GARGS -um" sh "$HERE/tpa_slab_check.sh" "$CUDA" "$WORK/tpa_um"
+run tpa_hdm env OFD_ARGS="" sh "$HERE/tpa_slab_check.sh" "$CUDA" "$WORK/tpa_hdm"
+run tpa_um  env OFD_ARGS="-um" sh "$HERE/tpa_slab_check.sh" "$CUDA" "$WORK/tpa_um"
 run tpa_cpu env OFD_ARGS="-cpu" sh "$HERE/tpa_slab_check.sh" "$CUDA" "$WORK/tpa_cpu"
 
 # GPU 実行の透過率が -cpu と float の精度で一致するか (相対 1e-5)
@@ -135,16 +135,14 @@ done
 
 # 4-5. CUDA+MPI の領域分割 (分割は GPU 1 枚でも走る)
 if [ -n "$CUDA_MPI" ] && [ -n "${MPIRUN:-}" ]; then
-	# tpa_decomp_check は追加オプションを位置引数で受ける
-	# shellcheck disable=SC2086
-	run tpa_decomp sh "$HERE/tpa_decomp_check.sh" "$CUDA_MPI" "$WORK/tpa_decomp" $GARGS
-	run decomp env OFD_ARGS="$GARGS" CONV_TOL=1e-4 sh "$HERE/decomp_check.sh" "$CUDA_MPI" "$WORK/decomp"
+	run tpa_decomp sh "$HERE/tpa_decomp_check.sh" "$CUDA_MPI" "$WORK/tpa_decomp"
+	run decomp env OFD_ARGS="" CONV_TOL=1e-4 sh "$HERE/decomp_check.sh" "$CUDA_MPI" "$WORK/decomp"
 else
 	say "[SKIP] tpa_decomp / decomp (ofd_cuda_mpi か mpirun/mpiexec が無い)"
 fi
 
 # 6. HDF5 から後処理 (スナップショットを host へ写す経路)
-run hdf5_post env OFD_ARGS="$GARGS" sh "$HERE/hdf5_post_check.sh" "$CUDA" "$WORK/hdf5_post"
+run hdf5_post env OFD_ARGS="" sh "$HERE/hdf5_post_check.sh" "$CUDA" "$WORK/hdf5_post"
 
 say ""
 if [ "$fail" -ne 0 ]; then

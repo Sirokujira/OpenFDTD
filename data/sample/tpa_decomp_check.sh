@@ -52,6 +52,7 @@ for p in $DECOMP_LIST; do
 	[ -n "$p" ] || continue
 	n=$(echo "$p" | awk '{print $1 * $2 * $3}')
 
+	rm -f "$WORK/ofd.log"   # 前回・前の分割のログを読まないように
 	# $MPIRUN_OPTS / $EXTRA は複数語に分解させたいので意図的にクォートしない
 	(cd "$WORK" && $MPIRUN $MPIRUN_OPTS -n "$n" "$SOLVER" $EXTRA -p $p -n 1 tpa_run.ofd > /dev/null)
 
