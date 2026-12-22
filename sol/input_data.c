@@ -324,7 +324,7 @@ int input_data(FILE *fp)
 		else if (!strcmp(strkey, "feed")) {
 			if (ntoken > 8) {
 				Feed  = (feed_t *)realloc(Feed,  (NFeed + 1) * sizeof(feed_t));
-				// 構造体ごと ofd.out / HDF5 に書くので、dir の後ろの隙間 (3 バイト) も 0 にする
+				// 構造体ごと ofd.out に書くので、dir の後ろの隙間 (3 バイト) も 0 にする
 				// (未初期化のままだと、同じ入力でもファイルが実行ごとに変わり得る)
 				memset(&Feed[NFeed], 0, sizeof(feed_t));
 				xfeed = (double *)realloc(xfeed, (NFeed + 1) * sizeof(double));
