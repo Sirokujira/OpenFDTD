@@ -32,6 +32,8 @@ sh data/sample/pec_plate_check.sh        bin/ofd /tmp/pec-check      # 平面波
 sh data/sample/hdf5_post_check.sh        bin/ofd /tmp/h5post-check   # ofd_post -h5 が ofd.out と同じ出力
 sh data/sample/thread_check.sh          "$PWD/bin/ofd" /tmp/thread-check  # -n 1 と -n 4 でログが一致 (OpenMP の競合)
 sh data/sample/decomp_check.sh          "$PWD/bin/ofd_mpi" /tmp/decomp-check  # MPI の分割 (x/y/z/2x2x2) で 1 プロセスと一致
+# GPU カーネル (CUDA も GPU も不要。.cu を代用層で C++ としてビルドし、HDM 相当で走らせて -cpu と比べる)
+sh tests/gpu_emu/build.sh /tmp/gpu-emu && sh data/sample/gpu_emu_check.sh /tmp/gpu-emu /tmp/gpu-emu-check
 # メモリ安全 (全サンプル × ofd + ofd_post を ASan で。ビルド方法はスクリプト冒頭)
 sh data/sample/asan_check.sh <asan の ofd> <asan の ofd_post> /tmp/asan-check
 ```
@@ -58,8 +60,8 @@ sh data/sample/asan_check.sh <asan の ofd> <asan の ofd_post> /tmp/asan-check
 
 - `.claude/rules/build-targets.md` — **このリポジトリで最も踏みやすい罠**。
   CPU ビルドは `file(GLOB sol/*.c)` だが CUDA/MPI は手書きリストで、
-  CI は CPU 版しかビルドしない。`sol/` に .c を足すと CUDA/MPI だけが
-  静かに壊れる。編集のたびに `.claude/hooks/check-portability.sh` が検査する。
+  `sol/` に .c を足すと手元の CPU ビルドは通り、CUDA/MPI だけが壊れる
+  (CI の `build-mpi` / `build-cuda` では落ちる)。編集のたびに `.claude/hooks/check-portability.sh` が検査する。
 - `.claude/rules/portability.md` — MSVC で実際に踏んだ落とし穴
   (VLA 禁止 / OpenMP インデックス事前宣言 / float\*・double\* の取り違え /
   MATH_LIB / スタックサイズ)。
@@ -74,7 +76,7 @@ sh data/sample/asan_check.sh <asan の ofd> <asan の ofd_post> /tmp/asan-check
   (MSVC + Ninja + vcpkg `hdf5[core,zlib]:x64-windows-static-md` —
   szip は libaec の 429 で落ちるため使わない) — `ofd` / `ofd_post`
 - `build-mpi` — `ofd_mpi` (1/2 プロセス一致・分割不変性・解析解)
-- `build-cuda` — `ofd_cuda` / `ofd_cuda_mpi` (`-cpu` 実行で判定)
+- `build-cuda` — `ofd_cuda` / `ofd_cuda_mpi` (`-cpu` 実行 + 代用層での GPU カーネル実行で判定)
 
 ランナーに GPU は無いので、CUDA 版は `-cpu` 実行で物理まで判定する。
 実機 GPU 実行は 2026-08-21 に Windows (MSVC 14.36 + CUDA 13.1 + MS-MPI 10.1,
@@ -88,4 +90,8 @@ TPA の透過率測定 (`cuda*/solve.cu` の `tpaMon`) も同じ種類で、2026
 `field_at()` で 1 要素を device から写すよう直した (実機未確認)。
 手順と合格基準は README の「実機 GPU での確認手順」
 (`sh data/sample/gpu_check.sh <bin> <作業>` で一括実行できる)。
+GPU カーネルそのものは `data/sample/gpu_emu_check.sh` が CI で走らせる。
+`tests/gpu_emu/` の代用層は device メモリを host から触れない番地にするので、上の
+2 つのバグの種類も検出する。実機の丸め・同時実行の競合・ドライバは見られないので、
+実機での確認の代わりにはならない。
 タグ `v*` push で Release にバイナリ添付。

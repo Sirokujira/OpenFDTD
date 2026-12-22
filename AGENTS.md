@@ -32,6 +32,8 @@ sh data/sample/pec_plate_check.sh        "$PWD/bin/ofd" /tmp/pec-check     # 平
 sh data/sample/hdf5_post_check.sh        "$PWD/bin/ofd" /tmp/h5post-check  # ofd_post -h5 が ofd.out と同じ出力
 sh data/sample/thread_check.sh          "$PWD/bin/ofd" /tmp/thread-check  # -n 1 と -n 4 でログが一致 (OpenMP の競合)
 sh data/sample/decomp_check.sh          "$PWD/bin/ofd_mpi" /tmp/decomp-check  # MPI の分割 (x/y/z/2x2x2) で 1 プロセスと一致
+# GPU カーネル (CUDA も GPU も不要。.cu を代用層で C++ としてビルドし、HDM 相当で走らせて -cpu と比べる)
+sh tests/gpu_emu/build.sh /tmp/gpu-emu && sh data/sample/gpu_emu_check.sh /tmp/gpu-emu /tmp/gpu-emu-check
 # メモリ安全 (全サンプル × ofd + ofd_post を ASan で。ビルド方法はスクリプト冒頭)
 sh data/sample/asan_check.sh <asan の ofd> <asan の ofd_post> /tmp/asan-check
 ```
@@ -190,7 +192,7 @@ OFD_LAUNCHER="mpirun --oversubscribe -n 2" OFD_ARGS="-p 1 1 2" \
 |---|---|---|
 | `build-cpu` / `build-macos` / `build-windows` | `ofd`, `ofd_post` | dipole スモーク + TPA 解析解 (Linux/macOS は熱解析、Linux は RCS も) |
 | `build-mpi` | `ofd_mpi`, `ofd_post` | dipole の 1/2 プロセス一致 + 分割不変性 + TPA 解析解 (2 プロセス) |
-| `build-cuda` | `ofd_cuda`, `ofd_cuda_mpi` | `-cpu` 実行で TPA 解析解 + 分割不変性 |
+| `build-cuda` | `ofd_cuda`, `ofd_cuda_mpi` | `-cpu` 実行で TPA 解析解 + 分割不変性、代用層で GPU カーネルを実行 (`gpu_emu_check.sh`) |
 
 ランナーに GPU は無いので CUDA 版の検証は `-cpu` (GPU を使わない実行モード) で行う。
 セル毎の演算は `__host__ __device__` の共通関数なので物理の正しさは判定できる。
@@ -203,6 +205,10 @@ TPA の透過率測定 (`cuda*/solve.cu` の `tpaMon`) も同じ種類で、2026
 `field_at()` で 1 要素を device から写すよう直した (実機未確認)。
 手順と合格基準は README の「実機 GPU での確認手順」
 (`sh data/sample/gpu_check.sh <bin> <作業>` で一括実行できる)。
+GPU カーネルそのものは `data/sample/gpu_emu_check.sh` が CI で走らせる。
+`tests/gpu_emu/` の代用層は device メモリを host から触れない番地にするので、上の
+2 つのバグの種類も検出する。実機の丸め・同時実行の競合・ドライバは見られないので、
+実機での確認の代わりにはならない。
 
 Windows は vcpkg (`hdf5[core,zlib]:x64-windows-static-md`)。szip は libaec の 429 で
 落ちるため使わない。`build-cuda` は distro の `nvidia-cuda-toolkit` と gcc の組み合わせに

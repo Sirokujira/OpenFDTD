@@ -10,7 +10,7 @@ paths:
 
 # 3 実装 (CPU / MPI / CUDA) とビルドリストの整合
 
-**このリポジトリで最も踏みやすい落とし穴。CI では検出できない。**
+**このリポジトリで最も踏みやすい落とし穴。手元の CPU ビルドでは検出できない。**
 
 ## ソースの選ばれ方が実装ごとに違う
 
@@ -27,7 +27,7 @@ CI (`.github/workflows/ci.yml`) のジョブと守備範囲:
 |---|---|---|
 | `build-cpu` / `build-macos` / `build-windows` | `ofd`, `ofd_post` | dipole スモーク + TPA 解析解 |
 | `build-mpi` | `ofd_mpi`, `ofd_post` | dipole の 1/2 プロセス一致 + 分割不変性 + TPA 解析解 (2 プロセス) |
-| `build-cuda` | `ofd_cuda`, `ofd_cuda_mpi` | `-cpu` 実行で TPA 解析解 + 分割不変性 |
+| `build-cuda` | `ofd_cuda`, `ofd_cuda_mpi` | `-cpu` 実行で TPA 解析解 + 分割不変性、代用層で GPU カーネルを実行 (`gpu_emu_check.sh`) |
 
 `sol/` に新しい .c を足して `SOURCES2` / `SOURCES3` への追加を忘れると、
 CPU ビルドだけ通って CUDA/MPI がリンクエラーになる。
@@ -45,6 +45,11 @@ UM では出ないので、GPU 側を触ったら実機で HDM のまま一度�
 TPA の透過率測定 (`cuda*/solve.cu` の `tpaMon`) も同じ種類で、2026-11 に
 `field_at()` で 1 要素を device から写すよう直した (実機未確認)。
 手順と合格基準は README の「実機 GPU での確認手順」。
+
+`-cpu` はカーネルを通らないので、GPU カーネルは `data/sample/gpu_emu_check.sh` が
+`tests/gpu_emu/` の代用層で走らせる (CUDA も GPU も不要、CI の `build-cuda` で実行)。
+上の「HDM で host から読む」種類も検出する。カーネルを足したら、それを通る入力を
+このスクリプトに足すこと (一度も起動されないカーネルがあると不合格になる)。
 
 ## 新しい sol/*.c を足すときの選択肢
 

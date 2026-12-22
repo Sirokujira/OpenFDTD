@@ -707,12 +707,21 @@ jobs:
           OFD_ARGS: -cpu -p 1 1 2
         run: sh data/sample/hdf5_post_check.sh "$GITHUB_WORKSPACE/bin/ofd_cuda_mpi" /tmp/cuda-mpi-h5post
 
+      # GPU カーネルの実行。上の検証はすべて -cpu でカーネルを通らないので、.cu を CUDA の
+      # 代用層 (tests/gpu_emu/) と一緒に C++ としてビルドし、HDM 相当で走らせて -cpu と比べる
+      - name: Validation test — GPU kernels on the CUDA emulation layer
+        run: |
+          sh tests/gpu_emu/build.sh "$RUNNER_TEMP/gpu-emu"
+          sh data/sample/gpu_emu_check.sh "$RUNNER_TEMP/gpu-emu" /tmp/gpu-emu-check
+
       - name: Upload logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: smoke-logs-cuda
           path: |
+            /tmp/gpu-emu-check/*/*/*.txt
+            /tmp/gpu-emu-check/*/*/*.log
             /tmp/cuda-tpa/*.log
             /tmp/cuda-mpi-decomp/*.log
             /tmp/cuda-mpi-network/*.log

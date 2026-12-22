@@ -534,10 +534,22 @@ Windows (MSVC) での CUDA / MPI ビルドは CUDA Toolkit を管理者権限な
 
 #### 実機 GPU での確認手順 (GPU 側を変更したとき)
 
-CI は `-cpu` でしか走らないので、`cuda/` / `cuda_mpi/` を変更したら実機で
+CI のランナーには GPU が無いので、`cuda/` / `cuda_mpi/` を変更したら実機で
 **HDM (既定。`-cpu` も `-um` も付けない)** のまま一度走らせてください。HDM は
 場の配列が device にだけあるため、host から読むコードがあるとここでしか
 落ちません (HDF5 スナップショットと TPA の透過率測定で実際にありました)。
+
+実機に持っていく前に、GPU の無い環境でも次で大半の誤りを見つけられます (CI でも実行):
+
+```sh
+sh tests/gpu_emu/build.sh /tmp/gpu-emu        # g++ と mpicxx だけで作る (CUDA 不要)
+sh data/sample/gpu_emu_check.sh /tmp/gpu-emu /tmp/gpu-emu-check
+```
+
+`.cu` を CUDA の代用層 (`tests/gpu_emu/`) と一緒に C++ としてビルドし、カーネルを CPU 上で
+走らせて `-cpu` と比べます。HDM の device メモリを host から触る・確保範囲の外を触る・
+転送の向きや `d_Param` の転送漏れ・grid の不足を検出します。実機の丸め、同時実行でだけ
+起きる競合、ドライバの問題は見られないので、下の実機確認は省けません。
 
 まとめて走らせるには `data/sample/gpu_check.sh` を使います (下の 1〜3 に加えて
 `-cpu` との透過率の比較までを行い、`<作業>/gpu_check_summary.txt` に結果を残します。
