@@ -121,7 +121,11 @@ run_case() {
 		z2)  run="$MPIRUN $MPIRUN_OPTS -n 2 $BIN/ofd_cuda_mpi -p 1 1 2" ;;
 		esac
 		# $run は複数語に分解させたいので意図的にクォートしない
-		if ! (cd "$d" && EMU_TRACE="$TRACE" EMU_ORDER=$order $run run.ofd > run.txt 2>&1) ||
+		# MALLOC_PERTURB_ (glibc) : 未初期化メモリを -cpu とほかで違う値にして、
+		# 未初期化の値が ofd.out に出たら必ず差になるようにする (環境任せにしない)
+		perturb=170
+		[ "$m" = cpu ] && perturb=85
+		if ! (cd "$d" && MALLOC_PERTURB_=$perturb EMU_TRACE="$TRACE" EMU_ORDER=$order $run run.ofd > run.txt 2>&1) ||
 		   ! grep -q "normal end" "$d/ofd.log"; then
 			echo "*** $b $m : 異常終了 : $(grep -m1 'cuda_emu' "$d/run.txt" || tail -1 "$d/run.txt")"
 			touch "$WORK/$b/failed"
