@@ -31,6 +31,7 @@ sh data/sample/dipole_gain_check.sh      bin/ofd /tmp/gain-check     # 遠方界
 sh data/sample/pec_plate_check.sh        bin/ofd /tmp/pec-check      # 平面波の全電界 (定在波 2|sin kz|)
 sh data/sample/hdf5_post_check.sh        bin/ofd /tmp/h5post-check   # ofd_post -h5 が ofd.out と同じ出力
 sh data/sample/thread_check.sh          "$PWD/bin/ofd" /tmp/thread-check  # -n 1 と -n 4 でログが一致 (OpenMP の競合)
+sh data/sample/datalib_check.sh         "$PWD/bin/ofd" /tmp/datalib-check  # datalib (.ofd を作る C API) のサンプルが手書きの .ofd と同じ結果
 sh data/sample/decomp_check.sh          "$PWD/bin/ofd_mpi" /tmp/decomp-check  # MPI の分割 (x/y/z/2x2x2) で 1 プロセスと一致
 # GPU カーネル (CUDA も GPU も不要。.cu を代用層で C++ としてビルドし、HDM 相当で走らせて -cpu と比べる)
 sh tests/gpu_emu/build.sh /tmp/gpu-emu && sh data/sample/gpu_emu_check.sh /tmp/gpu-emu /tmp/gpu-emu-check
@@ -50,6 +51,7 @@ sh data/sample/asan_check.sh <asan の ofd> <asan の ofd_post> /tmp/asan-check
 | `cuda/`, `cuda_mpi/` | GPU カーネル (`.cu`)。`sol/` の一部と同名で対になる |
 | `post/` | 後処理 `ofd_post` (遠方界・近傍界・作図) |
 | `src/` | 各実装の `main` |
+| `datalib/` | `.ofd` を作る C API とサンプル (ソルバーとは独立。.ofd の書式を変えたら合わせる) |
 | `include/` | 共通ヘッダ (`ofd.h`, `complex.h`, `ofd_prototype.h` 等) |
 | `data/sample/` | サンプル .ofd と検証スクリプト |
 

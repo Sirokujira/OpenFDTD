@@ -432,6 +432,22 @@ ofd.out のバイト比較では、違いは収束履歴の平均値 (reduction 
 `OFD_LAUNCHER` / `OFD_ARGS` で指定) で実行します。CUDA 版は `-n` を持たず、`-cpu` 実行の
 更新ループも OpenMP 化されていないので対象外です。
 
+### .ofd をプログラムから作る (`datalib/`)
+
+`datalib/ofd_datalib.c` は `.ofd` を書き出す C の関数群です。形状や寸法を変えながら
+多数の入力を作るときに使います (`datalib/sample1.c`〜`sample3.c`)。
+
+```bash
+cc -Idatalib mymodel.c datalib/ofd_datalib.c -lm -o mymodel && ./mymodel   # .ofd ができる
+sh data/sample/datalib_check.sh /path/to/bin/ofd /tmp/datalib              # サンプルの検証
+```
+
+- 実数は有効 12 桁で書きます (以前は 6 桁で、`1.93414489e14` が `1.93414e14` になっていました)。
+- 上限 (区間・材料・形状などの個数) を超えると、メッセージを出して終了します。
+  上限は `ofd_section_size()` などで広げられます。
+- `ofd_far2dscale` の引数は `(min, max)` の 2 つです (`near2dscale` と同じ)。
+- `tpa` / `waveamp` / `hdf5` / `plot3dgeom` を書く関数はありません。
+
 ### 二光子吸収 (TPA) 非線形材料
 
 メタマテリアル装荷 Si 導波路の光活性化関数

@@ -31,6 +31,7 @@ sh data/sample/dipole_gain_check.sh      "$PWD/bin/ofd" /tmp/gain-check    # 遠
 sh data/sample/pec_plate_check.sh        "$PWD/bin/ofd" /tmp/pec-check     # 平面波の全電界 (定在波 2|sin kz|)
 sh data/sample/hdf5_post_check.sh        "$PWD/bin/ofd" /tmp/h5post-check  # ofd_post -h5 が ofd.out と同じ出力
 sh data/sample/thread_check.sh          "$PWD/bin/ofd" /tmp/thread-check  # -n 1 と -n 4 でログが一致 (OpenMP の競合)
+sh data/sample/datalib_check.sh         "$PWD/bin/ofd" /tmp/datalib-check  # datalib (.ofd を作る C API) のサンプルが手書きの .ofd と同じ結果
 sh data/sample/decomp_check.sh          "$PWD/bin/ofd_mpi" /tmp/decomp-check  # MPI の分割 (x/y/z/2x2x2) で 1 プロセスと一致
 # GPU カーネル (CUDA も GPU も不要。.cu を代用層で C++ としてビルドし、HDM 相当で走らせて -cpu と比べる)
 sh tests/gpu_emu/build.sh /tmp/gpu-emu && sh data/sample/gpu_emu_check.sh /tmp/gpu-emu /tmp/gpu-emu-check
@@ -52,6 +53,7 @@ MPI / CUDA を触ったら該当ビルドも通すこと (下記「4 実装」�
 | `cuda/`, `cuda_mpi/` | GPU カーネル (`.cu`)。`sol/` の一部と同名で対になる |
 | `post/` | 後処理 `ofd_post` (遠方界・近傍界・作図) |
 | `src/` | 各実装の `main` |
+| `datalib/` | `.ofd` を作る C API とサンプル (ソルバーとは独立。.ofd の書式を変えたら合わせる) |
 | `include/` | 共通ヘッダ (`ofd.h`, `complex.h`, `ofd_prototype.h` 等) |
 | `data/sample/` | サンプル `.ofd` と検証スクリプト |
 
@@ -222,6 +224,6 @@ Windows は vcpkg (`hdf5[core,zlib]:x64-windows-static-md`)。szip は libaec �
 - `ofd_post` の coupling / cross_section の HDF5 展開が未実装 (正本は `ofd.out`)。
 - `include/ofd_prototype.h` に定義の無い宣言が残っている
   (`dftNear1d` / `dftNear1dX/Y/Z` / `dftNear2d` / `dftNear2dX/Y/Z` / `rgbColor`)。
-- `datalib/` (`.ofd` をプログラム生成する C API、5 ファイル) は CMake から参照されて
-  おらずビルド対象外・テストなし。
+- `datalib/` (`.ofd` をプログラム生成する C API) が対応するのは本家のキーのみ。このリポジトリで
+  足した `tpa` / `waveamp` / `hdf5` / `plot3dgeom` を書く関数は無い。
 - 遠方界の正規化そのものは精密には未検証 (Mie 比較で桁と傾向は確認済み)。

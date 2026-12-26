@@ -1,5 +1,8 @@
 #ifndef _OFD_DATALIB_H_
 #define _OFD_DATALIB_H_
+
+#include <math.h>   // NINT の fabs
+
 extern void ofd_init(void);
 extern void ofd_section_size(int);
 extern void ofd_material_size(int);

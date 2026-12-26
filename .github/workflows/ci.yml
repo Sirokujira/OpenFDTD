@@ -85,6 +85,11 @@ jobs:
       - name: Validation test — thread count invariance
         run: sh data/sample/thread_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-thread
 
+      # datalib (.ofd を作る C API) のサンプルが、手書きの同じ問題の .ofd と同じ結果に
+      # なること (data/sample/datalib_check.sh)
+      - name: Validation test — datalib samples
+        run: sh data/sample/datalib_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-datalib
+
       # 熱解析レイヤ : 発熱密度がセル毎の材料を参照していることの検証
       # (熱解析レイヤは CPU 版のみなので build-mpi / build-cuda では実行しない)
       - name: Validation test — thermal per-cell material
@@ -229,6 +234,11 @@ jobs:
       # 並列ループのデータ競合を検出する。data/sample/thread_check.sh)
       - name: Validation test — thread count invariance
         run: sh data/sample/thread_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-thread
+
+      # datalib (.ofd を作る C API) のサンプルが、手書きの同じ問題の .ofd と同じ結果に
+      # なること (data/sample/datalib_check.sh)
+      - name: Validation test — datalib samples
+        run: sh data/sample/datalib_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-datalib
 
       # 熱解析レイヤ : 発熱密度がセル毎の材料を参照していることの検証
       # (熱解析レイヤは CPU 版のみなので build-mpi / build-cuda では実行しない)
@@ -394,6 +404,12 @@ jobs:
       - name: Validation test — thread count invariance
         shell: bash
         run: sh data/sample/thread_check.sh "$GITHUB_WORKSPACE/bin/ofd.exe" /tmp/smoke-thread
+
+      # datalib (.ofd を作る C API) のサンプルが、手書きの同じ問題の .ofd と同じ結果に
+      # なること (data/sample/datalib_check.sh)
+      - name: Validation test — datalib samples
+        shell: bash
+        run: sh data/sample/datalib_check.sh "$GITHUB_WORKSPACE/bin/ofd.exe" /tmp/smoke-datalib
 
       - name: Upload binaries (artifact)
         uses: actions/upload-artifact@v4

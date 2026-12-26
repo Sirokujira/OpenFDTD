@@ -66,6 +66,8 @@ ctest --test-dir build --output-on-failure   # 全件
 | `ev2d` | `post/ev2d.c`, `post/ev2dlib.c` | ofd_post の 2D 作図。ev2 形式 (ページ・色の行は変わったときだけ・線分/三角形/四角形/文字列)、空ページを作らない、1 万件を超える確保の追加、HTML 版のページ数。格子 (外枠の黒 4 本 + 灰の内側の線)、関数のグラフの一次変換と枠での切り詰め、色の割り当て (白黒・20 段のカラー表と範囲外の切り詰め) |
 | `ev3dlib` | `post/ev3dlib.c` | 遠方界の 3D パターン r(θ,φ) の面。各頂点が距離 r + off・向き (θ,φ) にあり 4 頂点の順が約束どおり、負の値を含むときの持ち上げ、色が平均 / 最大で決まる |
 | `solve` | `sol/solve.c` | 時間ループの約束。平均値の記録 (nout ごとと、nout の倍数でない最終ステップ)、E と H の両方が閾値を下回った最初の記録で止まること、converged / max steps の表示、実行ステップ数 Ntime、記録ごとの HDF5 スナップショット、給電の時系列が実行したステップぶん埋まること (物理は検証スクリプトが解析解と比べる) |
+| `datalib` | `datalib/ofd_datalib.c` | `.ofd` を作る C API。全関数に違う値を渡し、書いた .ofd を本物の読み手 `input_data()` / `post_data()` に通して値が戻ること (9 桁の実数、材料・形状 14 種のうち 10 種、`ofd_init()` のやり直し、上限の変更、1000 区間の長い行、読み手の上限を超えた行は誤り) |
+| `datalib_error_*` | 同上 (`tests/datalib_error.c`、別プロセス) | 上限を超えた追加・3 文字以上の成分名・節点と分割の数の不一致・開けない出力先で終了すること (28 件) |
 | `farfield` | `sol/farfield.c`, `sol/nearfield_c.c` | 微小ダイポールの放射パターン (電気/磁気/Huygens)、等価電磁流 `n̂×H` / `-n̂×E` の 6 成分すべて、位相因子 `exp(+jk r̂·r')` の符号、偏波分解 (直線/円/楕円と `\|E\|²=長軸²+短軸²=RHCP²+LHCP²`)、節点補間が一次関数を厳密に再現すること、面の幾何 (法線・位置・面素・PBC)、正規化係数 `farfactor` 。frequency2 の無い入力 (NFreq2 = 0) でも面の幾何が作れること |
 
 ## テストを足すとき
@@ -119,4 +121,5 @@ ID 配列一式をテスト内で構築する。`tests/test_setupid.c` の
 | `mpi/*.c`, `src/mpi_Main.c` | CI build-mpi : 8 サンプル (給電・平面波・PML・観測点・負荷・周期境界 x/y と y/z・x / y に一様でない TPA) で x / y / z / 2×2×2 分割のログと後処理出力が 1 プロセスと一致 (`decomp_check.sh`)、dipole の 1/2 プロセス一致、分割の向きを変えた TPA の一致、TCP 経路、分割数過多のエラー、全検証スクリプトを 2 プロセスで |
 | `cuda/*.cu`, `cuda_mpi/*.cu`, `src/cuda*_Main.cu` | CI build-cuda : `-cpu` 実行で TPA・HDF5 構成・PML・vector・利得・定在波・HDF5 からの後処理 (CUDA+MPI は 2 プロセス)。GPU カーネルは `gpu_emu_check.sh` が代用層 (`tests/gpu_emu/`) で 11 入力 × HDM / UM / 逆順・ブロック 1 / `-vector` / x・y・z 2 分割を走らせ、`-cpu` との一致と全 39 カーネルの起動を見る (GPU 側だけの変異 13 種で検出を確認)。実機 GPU は 2026-08-21 に確認 (CLAUDE.md。GPU 側を触ったら HDM で一度走らせる) |
 | `src/sol_Main.c`, `src/post_Main.c` | 全検証スクリプトが ofd / ofd_post として起動する。`-h5` は `hdf5_post_check.sh` |
+| `datalib/ofd_datalib.c`, `sample1.c`〜`sample3.c` | ユニットテスト (`datalib` / `datalib_error_*`)、`datalib_check.sh` がサンプルをソルバーまで流し手書きの .ofd と比べる (CPU 3 OS) |
 | `tools/h5check.c` | `pml_reflection_check.sh` / `hdf5_layout_check.sh` が 3 OS で使う |

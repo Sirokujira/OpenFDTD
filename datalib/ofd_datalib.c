@@ -9,6 +9,8 @@ OpenFDTD datalib
 #include <string.h>
 #include <math.h>
 
+#include "ofd_datalib.h"        // 宣言と定義の食い違いをコンパイラに検出させる
+
 #define PROGRAM "OpenFDTD 4 2"
 
 int _MAXSECTION;
@@ -120,9 +122,30 @@ int       _near2dizoom;
 double    _near2dpzoom[4];
 
 
-// initialize
+// 前回の ofd_init() 以降に確保したものを解放する (初回はすべて NULL / 0)
+static void free_all(void)
+{
+	for (int n = 0; n < _materials; n++) free(_material_name[n]);
+	for (int n = 0; n < _geometrys; n++) free(_geometry_name[n]);
+
+	free(_xsection);       free(_ysection);       free(_zsection);
+	free(_xdivision);      free(_ydivision);      free(_zdivision);
+	free(_material);       free(_material_type);  free(_material_name);
+	free(_geometry_m);     free(_geometry_shape); free(_geometry_name); free(_geometry);
+	free(_feed_dir);       free(_feed_par);
+	free(_load_dir);       free(_load_type);      free(_load_par);
+	free(_point_dir);      free(_point_pos);
+	free(_far1d_dir);      free(_far1d_div);      free(_far1d_angle);
+	free(_near1d_cmp);     free(_near1d_dir);     free(_near1d_pos);
+	free(_near2d_cmp);     free(_near2d_dir);     free(_near2d_pos);
+}
+
+
+// initialize (繰り返し呼んでよい。sample2.c のようにループの中で使う)
 void ofd_init(void)
 {
+	free_all();
+
 	_MAXSECTION  = 1000;
 	_MAXMATERIAL = 256;
 	_MAXGEOMETRY = 100000;
@@ -307,19 +330,27 @@ void ofd_near2d_size(int size)
 }
 
 
-void ofd_title(const char title[]) {strcpy(_title, title);}
+void ofd_title(const char title[]) {snprintf(_title, sizeof(_title), "%s", title);}
 
 
-void ofd_xsection1(double x) {_xsection[_xsections++] = x;}
-void ofd_ysection1(double y) {_ysection[_ysections++] = y;}
-void ofd_zsection1(double z) {_zsection[_zsections++] = z;}
-void ofd_xdivision1(int n) {_xdivision[_xdivisions++] = (n != 0) ? n : 1;}
-void ofd_ydivision1(int n) {_ydivision[_ydivisions++] = (n != 0) ? n : 1;}
-void ofd_zdivision1(int n) {_zdivision[_zdivisions++] = (n != 0) ? n : 1;}
+// 区間の数の検査 : 節点は _MAXSECTION + 1 個、分割数は _MAXSECTION 個まで
+static void check_section(int n, int nmax)
+{
+	if ((n < 0) || (n > nmax)) {fprintf(stderr, "*** too many sections > %d\n", _MAXSECTION); exit(1);}
+}
+
+
+void ofd_xsection1(double x) {check_section(_xsections + 1, _MAXSECTION + 1); _xsection[_xsections++] = x;}
+void ofd_ysection1(double y) {check_section(_ysections + 1, _MAXSECTION + 1); _ysection[_ysections++] = y;}
+void ofd_zsection1(double z) {check_section(_zsections + 1, _MAXSECTION + 1); _zsection[_zsections++] = z;}
+void ofd_xdivision1(int n) {check_section(_xdivisions + 1, _MAXSECTION); _xdivision[_xdivisions++] = (n != 0) ? n : 1;}
+void ofd_ydivision1(int n) {check_section(_ydivisions + 1, _MAXSECTION); _ydivision[_ydivisions++] = (n != 0) ? n : 1;}
+void ofd_zdivision1(int n) {check_section(_zdivisions + 1, _MAXSECTION); _zdivision[_zdivisions++] = (n != 0) ? n : 1;}
 
 
 void ofd_xsection(int n, ...)
 {
+	check_section(n, _MAXSECTION + 1);
 	int i;
 	va_list ap;
 	va_start(ap, n);
@@ -333,6 +364,7 @@ void ofd_xsection(int n, ...)
 
 void ofd_ysection(int n, ...)
 {
+	check_section(n, _MAXSECTION + 1);
 	int i;
 	va_list ap;
 	va_start(ap, n);
@@ -346,6 +378,7 @@ void ofd_ysection(int n, ...)
 
 void ofd_zsection(int n, ...)
 {
+	check_section(n, _MAXSECTION + 1);
 	int i;
 	va_list ap;
 	va_start(ap, n);
@@ -359,6 +392,7 @@ void ofd_zsection(int n, ...)
 
 void ofd_xdivision(int n, ...)
 {
+	check_section(n, _MAXSECTION);
 	int i;
 	va_list ap;
 	va_start(ap, n);
@@ -373,6 +407,7 @@ void ofd_xdivision(int n, ...)
 
 void ofd_ydivision(int n, ...)
 {
+	check_section(n, _MAXSECTION);
 	int i;
 	va_list ap;
 	va_start(ap, n);
@@ -387,6 +422,7 @@ void ofd_ydivision(int n, ...)
 
 void ofd_zdivision(int n, ...)
 {
+	check_section(n, _MAXSECTION);
 	int i;
 	va_list ap;
 	va_start(ap, n);
@@ -518,7 +554,7 @@ void ofd_point(char dir, double x, double y, double z, const char prop[])
 	_point_pos[_points][1] = y;
 	_point_pos[_points][2] = z;
 	if (_points == 0) {
-		strcpy(_point_p, prop);
+		snprintf(_point_p, sizeof(_point_p), "%s", prop);
 	}
 	_points++;
 }
@@ -779,12 +815,11 @@ void ofd_far2ddb(int i0)
 }
 
 
-void ofd_far2dscale(double min, double max, int div)
+void ofd_far2dscale(double min, double max)
 {
 	_far2dscale.user = 1;
 	_far2dscale.min = min;
 	_far2dscale.max = max;
-	_far2dscale.div = div;
 }
 
 
@@ -797,6 +832,8 @@ void ofd_far2dobj(double obj)
 void ofd_plotnear1d(const char component[], char dir, double p1, double p2)
 {
 	if (_near1ds >= _MAXNEAR1D) {fprintf(stderr, "*** too many near1d.s > %d\n", _MAXNEAR1D); exit(1);}
+
+	if (strlen(component) > 2) {fprintf(stderr, "*** invalid near1d component : %s\n", component); exit(1);}
 
 	strcpy(_near1d_cmp[_near1ds], component);
 	_near1d_dir[_near1ds] = dir;
@@ -830,6 +867,8 @@ void ofd_near1dscale(double min, double max, int div)
 void ofd_plotnear2d(const char component[], char dir, double p)
 {
 	if (_near2ds >= _MAXNEAR2D) {fprintf(stderr, "*** too many near2d.s > %d\n", _MAXNEAR2D); exit(1);}
+
+	if (strlen(component) > 2) {fprintf(stderr, "*** invalid near2d component : %s\n", component); exit(1);}
 
 	strcpy(_near2d_cmp[_near2ds], component);
 	_near2d_dir[_near2ds] = dir;
@@ -895,6 +934,13 @@ void ofd_near2dzoom(double p0, double p1, double p2, double p3)
 
 void ofd_outdata(const char fn[])
 {
+	// 誤りはファイルを開く前に調べる (書きかけの .ofd を残さない)
+	if (_xsections != _xdivisions + 1) {printf("invalid X-sections. (%d, %d)\n", _xsections, _xdivisions + 1); exit(1);}
+	if (_ysections != _ydivisions + 1) {printf("invalid Y-sections. (%d, %d)\n", _ysections, _ydivisions + 1); exit(1);}
+	if (_zsections != _zdivisions + 1) {printf("invalid Z-sections. (%d, %d)\n", _zsections, _zdivisions + 1); exit(1);}
+
+	// 実数は %.12g で書く。%g は 6 桁で、周波数 1.93414489e14 が 1.93414e14 になるなど
+	// 渡した値と違う .ofd ができていた (短い値の表記は %g と変わらない)
 	FILE  *fp;
 	if ((fp = fopen(fn, "w")) == NULL) {fprintf(stderr, "output file open error : %s\n", fn); exit(1);}
 
@@ -904,29 +950,26 @@ void ofd_outdata(const char fn[])
 		fprintf(fp, "title = %s\n", _title);
 	}
 
-	if (_xsections != _xdivisions + 1) {printf("invalid X-sections. (%d, %d)\n", _xsections, _xdivisions + 1); exit(1);}
 	fprintf(fp, "%s", "xmesh = ");
 	for (int i = 0; i < _xdivisions; i++) {
-		fprintf(fp, "%g %d ", _xsection[i], _xdivision[i]);
+		fprintf(fp, "%.12g %d ", _xsection[i], _xdivision[i]);
 	}
-	fprintf(fp, "%g\n", _xsection[_xdivisions]);
+	fprintf(fp, "%.12g\n", _xsection[_xdivisions]);
 
-	if (_ysections != _ydivisions + 1) {printf("invalid Y-sections. (%d, %d)\n", _ysections, _ydivisions + 1); exit(1);}
 	fprintf(fp, "%s", "ymesh = ");
 	for (int j = 0; j < _ydivisions; j++) {
-		fprintf(fp, "%g %d ", _ysection[j], _ydivision[j]);
+		fprintf(fp, "%.12g %d ", _ysection[j], _ydivision[j]);
 	}
-	fprintf(fp, "%g\n", _ysection[_ydivisions]);
+	fprintf(fp, "%.12g\n", _ysection[_ydivisions]);
 
-	if (_zsections != _zdivisions + 1) {printf("invalid Z-sections. (%d, %d)\n", _zsections, _zdivisions + 1); exit(1);}
 	fprintf(fp, "%s", "zmesh = ");
 	for (int k = 0; k < _zdivisions; k++) {
-		fprintf(fp, "%g %d ", _zsection[k], _zdivision[k]);
+		fprintf(fp, "%.12g %d ", _zsection[k], _zdivision[k]);
 	}
-	fprintf(fp, "%g\n", _zsection[_zdivisions]);
+	fprintf(fp, "%.12g\n", _zsection[_zdivisions]);
 
 	for (int n = 0; n < _materials; n++) {
-		fprintf(fp, "material = %d %g %g %g %g",
+		fprintf(fp, "material = %d %.12g %.12g %.12g %.12g",
 			_material_type[n], _material[n][0], _material[n][1], _material[n][2], _material[n][3]);
 		if (_material_name[n] != NULL) {
 			fprintf(fp, " %s", _material_name[n]);
@@ -935,14 +978,14 @@ void ofd_outdata(const char fn[])
 	}
 
 	for (int n = 0; n < _geometrys; n++) {
-		fprintf(fp, "geometry = %d %d %g %g %g %g %g %g",
+		fprintf(fp, "geometry = %d %d %.12g %.12g %.12g %.12g %.12g %.12g",
 			_geometry_m[n], _geometry_shape[n],
 			_geometry[n][0], _geometry[n][1], _geometry[n][2],
 			_geometry[n][3], _geometry[n][4], _geometry[n][5]);
 		if ((_geometry_shape[n] == 31) || (_geometry_shape[n] == 32) || (_geometry_shape[n] == 33)
 		 || (_geometry_shape[n] == 41) || (_geometry_shape[n] == 42) || (_geometry_shape[n] == 43)
 		 || (_geometry_shape[n] == 51) || (_geometry_shape[n] == 52) || (_geometry_shape[n] == 53)) {
-			fprintf(fp, " %g %g", _geometry[n][6], _geometry[n][7]);
+			fprintf(fp, " %.12g %.12g", _geometry[n][6], _geometry[n][7]);
 		}
 		fprintf(fp, "\n");
 		if (_geometry_name[n] != NULL) {
@@ -951,54 +994,54 @@ void ofd_outdata(const char fn[])
 	}
 
 	for (int n = 0; n < _feeds; n++) {
-		fprintf(fp, "feed = %c %g %g %g %g %g %g\n",
+		fprintf(fp, "feed = %c %.12g %.12g %.12g %.12g %.12g %.12g\n",
 			_feed_dir[n], _feed_par[n][0], _feed_par[n][1], _feed_par[n][2],
 			              _feed_par[n][3], _feed_par[n][4], _feed_par[n][5]);
 	}
 
 	if (_planewave) {
-		fprintf(fp, "planewave = %g %g %d\n", _planewave_theta, _planewave_phi, _planewave_pol);
+		fprintf(fp, "planewave = %.12g %.12g %d\n", _planewave_theta, _planewave_phi, _planewave_pol);
 	}
 
 	for (int n = 0; n < _loads; n++) {
-		fprintf(fp, "load = %c %g %g %g %c %g\n",
+		fprintf(fp, "load = %c %.12g %.12g %.12g %c %.12g\n",
 			_load_dir[n], _load_par[n][0], _load_par[n][1], _load_par[n][2],
 			              _load_type[n], _load_par[n][3]);
 	}
 
 	if (_points > 0) {
-		fprintf(fp, "point = %c %g %g %g %s\n",
+		fprintf(fp, "point = %c %.12g %.12g %.12g %s\n",
 			_point_dir[0], _point_pos[0][0], _point_pos[0][1], _point_pos[0][2], _point_p);
 		for (int n = 1; n < _points; n++) {
-			fprintf(fp, "point = %c %g %g %g\n",
+			fprintf(fp, "point = %c %.12g %.12g %.12g\n",
 				_point_dir[n], _point_pos[n][0], _point_pos[n][1], _point_pos[n][2]);
 		}
 	}
 
 	if (_rfeed > 1e-6) {
-		fprintf(fp, "rfeed = %g\n", _rfeed);
+		fprintf(fp, "rfeed = %.12g\n", _rfeed);
 	}
 
 	if (_abc == 1) {
-		fprintf(fp, "abc = %d %d %g %g\n", _abc, _pml_l, _pml_m, _pml_r0);
+		fprintf(fp, "abc = %d %d %.12g %.12g\n", _abc, _pml_l, _pml_m, _pml_r0);
 	}
 
 	if (_pbcx || _pbcy || _pbcz) {
 		fprintf(fp, "pbc = %d %d %d\n", _pbcx, _pbcy, _pbcz);
 	}
 
-	fprintf(fp, "frequency1 = %g %g %d\n", _f1start, _f1end, _f1div);
-	fprintf(fp, "frequency2 = %g %g %d\n", _f2start, _f2end, _f2div);
+	fprintf(fp, "frequency1 = %.12g %.12g %d\n", _f1start, _f1end, _f1div);
+	fprintf(fp, "frequency2 = %.12g %.12g %d\n", _f2start, _f2end, _f2div);
 
 	if (_maxiter || _nout) {
-		fprintf(fp, "solver = %d %d %g\n", _maxiter, _nout, _converg);
+		fprintf(fp, "solver = %d %d %.12g\n", _maxiter, _nout, _converg);
 	}
 
 	if (_timestep > 1e-20) {
-		fprintf(fp, "timestep = %g\n", _timestep);
+		fprintf(fp, "timestep = %.12g\n", _timestep);
 	}
 	if (_pulsewidth > 1e-20) {
-		fprintf(fp, "pulsewidth = %g\n", _pulsewidth);
+		fprintf(fp, "pulsewidth = %.12g\n", _pulsewidth);
 	}
 
 	// post
@@ -1028,7 +1071,7 @@ void ofd_outdata(const char fn[])
 			fprintf(fp, "plotzin = 1\n");
 		}
 		else if (_zinscale.user == 1) {
-			fprintf(fp, "plotzin = 2 %g %g %d\n", _zinscale.min, _zinscale.max, _zinscale.div);
+			fprintf(fp, "plotzin = 2 %.12g %.12g %d\n", _zinscale.min, _zinscale.max, _zinscale.div);
 		}
 	}
 
@@ -1037,7 +1080,7 @@ void ofd_outdata(const char fn[])
 			fprintf(fp, "plotyin = 1\n");
 		}
 		else if (_yinscale.user == 1) {
-			fprintf(fp, "plotyin = 2 %g %g %d\n", _yinscale.min, _yinscale.max, _yinscale.div);
+			fprintf(fp, "plotyin = 2 %.12g %.12g %d\n", _yinscale.min, _yinscale.max, _yinscale.div);
 		}
 	}
 
@@ -1046,7 +1089,7 @@ void ofd_outdata(const char fn[])
 			fprintf(fp, "plotref = 1\n");
 		}
 		else if (_refscale.user == 1) {
-			fprintf(fp, "plotref = 2 %g %g %d\n", _refscale.min, _refscale.max, _refscale.div);
+			fprintf(fp, "plotref = 2 %.12g %.12g %d\n", _refscale.min, _refscale.max, _refscale.div);
 		}
 	}
 
@@ -1055,7 +1098,7 @@ void ofd_outdata(const char fn[])
 			fprintf(fp, "plotspara = 1\n");
 		}
 		else if (_sparascale.user == 1) {
-			fprintf(fp, "plotspara = 2 %g %g %d\n", _sparascale.min, _sparascale.max, _sparascale.div);
+			fprintf(fp, "plotspara = 2 %.12g %.12g %d\n", _sparascale.min, _sparascale.max, _sparascale.div);
 		}
 	}
 
@@ -1064,16 +1107,16 @@ void ofd_outdata(const char fn[])
 			fprintf(fp, "plotcoupling = 1\n");
 		}
 		else if (_couplingscale.user == 1) {
-			fprintf(fp, "plotcoupling = 2 %g %g %d\n", _couplingscale.min, _couplingscale.max, _couplingscale.div);
+			fprintf(fp, "plotcoupling = 2 %.12g %.12g %d\n", _couplingscale.min, _couplingscale.max, _couplingscale.div);
 		}
 	}
 
 	if (_plotfar0d) {
 		if      (_far0dscale.user == 0) {
-			fprintf(fp, "plotfar0d = %g %g 1\n", _far0d_angle[0], _far0d_angle[1]);
+			fprintf(fp, "plotfar0d = %.12g %.12g 1\n", _far0d_angle[0], _far0d_angle[1]);
 		}
 		else if (_far0dscale.user == 1) {
-			fprintf(fp, "plotfar0d = %g %g 2 %g %g %d\n", _far0d_angle[0], _far0d_angle[1], _far0dscale.min, _far0dscale.max, _far0dscale.div);
+			fprintf(fp, "plotfar0d = %.12g %.12g 2 %.12g %.12g %d\n", _far0d_angle[0], _far0d_angle[1], _far0dscale.min, _far0dscale.max, _far0dscale.div);
 		}
 	}
 
@@ -1085,7 +1128,7 @@ void ofd_outdata(const char fn[])
 		for (int n = 0; n < _far1ds; n++) {
 			fprintf(fp, "plotfar1d = %c %d", _far1d_dir[n], _far1d_div[n]);
 			if ((_far1d_dir[n] == 'V') || (_far1d_dir[n] == 'H')) {
-				fprintf(fp, " %g", _far1d_angle[n]);
+				fprintf(fp, " %.12g", _far1d_angle[n]);
 			}
 			fprintf(fp, "%s", "\n");
 		}
@@ -1093,7 +1136,7 @@ void ofd_outdata(const char fn[])
 		fprintf(fp, "far1dcomponent = %d %d %d\n", _far1dcomponent[0], _far1dcomponent[1], _far1dcomponent[2]);
 		fprintf(fp, "far1ddb = %d\n", _far1dscale.db);
 		if (_far1dscale.user) {
-			fprintf(fp, "far1dscale = %g %g %d\n", _far1dscale.min, _far1dscale.max, _far1dscale.div);
+			fprintf(fp, "far1dscale = %.12g %.12g %d\n", _far1dscale.min, _far1dscale.max, _far1dscale.div);
 		}
 		if (_far1dnorm) {
 			fprintf(fp, "far1dnorm = 1\n");
@@ -1105,25 +1148,25 @@ void ofd_outdata(const char fn[])
 		fprintf(fp, "far2dcomponent = %d %d %d %d %d %d %d\n", _far2dcomponent[0], _far2dcomponent[1], _far2dcomponent[2], _far2dcomponent[3], _far2dcomponent[4], _far2dcomponent[5], _far2dcomponent[6]);
 		fprintf(fp, "far2ddb = %d\n", _far2dscale.db);
 		if (_far2dscale.user) {
-			fprintf(fp, "far2dscale = %g %g %d\n", _far2dscale.min, _far2dscale.max, _far2dscale.div);
+			fprintf(fp, "far2dscale = %.12g %.12g\n", _far2dscale.min, _far2dscale.max);
 		}
-		fprintf(fp, "far2dobj = %g\n", _far2dobj);
+		fprintf(fp, "far2dobj = %.12g\n", _far2dobj);
 	}
 
 	if (_near1ds) {
 		for (int n = 0; n < _near1ds; n++) {
-			fprintf(fp, "plotnear1d = %s %c %g %g\n", _near1d_cmp[n], _near1d_dir[n], _near1d_pos[n][0], _near1d_pos[n][1]);
+			fprintf(fp, "plotnear1d = %s %c %.12g %.12g\n", _near1d_cmp[n], _near1d_dir[n], _near1d_pos[n][0], _near1d_pos[n][1]);
 		}
 		fprintf(fp, "near1ddb = %d\n", _near1dscale.db);
 		if (_near1dscale.user) {
-			fprintf(fp, "near1dscale = %g %g %d\n", _near1dscale.min, _near1dscale.max, _near1dscale.div);
+			fprintf(fp, "near1dscale = %.12g %.12g %d\n", _near1dscale.min, _near1dscale.max, _near1dscale.div);
 		}
 		fprintf(fp, "near1dnoinc = %d\n", _near1dnoinc);
 	}
 
 	if (_near2ds) {
 		for (int n = 0; n < _near2ds; n++) {
-			fprintf(fp, "plotnear2d = %s %c %g\n", _near2d_cmp[n], _near2d_dir[n], _near2d_pos[n]);
+			fprintf(fp, "plotnear2d = %s %c %.12g\n", _near2d_cmp[n], _near2d_dir[n], _near2d_pos[n]);
 		}
 		fprintf(fp, "near2ddim = %d %d\n", _near2ddim[0], _near2ddim[1]);
 		if (_near2dframe) {
@@ -1131,13 +1174,13 @@ void ofd_outdata(const char fn[])
 		}
 		fprintf(fp, "near2ddb = %d\n", _near2dscale.db);
 		if (_near2dscale.user) {
-			fprintf(fp, "near2dscale = %g %g\n", _near2dscale.min, _near2dscale.max);
+			fprintf(fp, "near2dscale = %.12g %.12g\n", _near2dscale.min, _near2dscale.max);
 		}
 		fprintf(fp, "near2dcontour = %d\n", _near2dcontour);
 		fprintf(fp, "near2dobj = %d\n", _near2dobj);
 		fprintf(fp, "near2dnoinc = %d\n", _near2dnoinc);
 		if (_near2dizoom) {
-			fprintf(fp, "near2dzoom = %g %g %g %g\n", _near2dpzoom[0], _near2dpzoom[1], _near2dpzoom[2], _near2dpzoom[3]);
+			fprintf(fp, "near2dzoom = %.12g %.12g %.12g %.12g\n", _near2dpzoom[0], _near2dpzoom[1], _near2dpzoom[2], _near2dpzoom[3]);
 		}
 	}
 
