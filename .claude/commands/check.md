@@ -24,7 +24,7 @@ sh data/sample/tpa_slab_check.sh "$PWD/bin/ofd" /tmp/tpa-check
 - TPA の 3 点それぞれの誤差と OK/NG
 - NG があれば原因の当たりを 1〜2 行で
 
-**注意**: これは CPU 版のみです。CUDA/MPI ビルドは CI でも検証されないので、
+**注意**: これは CPU 版のみです。CUDA/MPI ビルドは CI (`build-mpi` / `build-cuda`) まで検証されないので、
 `sol/` にファイルを足した場合は `.claude/rules/build-targets.md` に従って
 ソースリストへの登録を別途確認してください (フックが自動検査します)。
 

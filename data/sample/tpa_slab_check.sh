@@ -37,8 +37,13 @@ for pair in "5.0e7 0.882830" "1.0e8 0.653217" "1.5e8 0.455687"; do
 	amp=${pair% *}
 	texp=${pair#* }
 	sed "s/^waveamp = .*/waveamp = $amp/" "$SRC" > "$WORK/tpa_run.ofd"
+	rm -f "$WORK/ofd.log"   # 前回・前の振幅のログを読まないように
 	# $LAUNCHER / $EXTRA は複数語に分解させたいので意図的にクォートしない
 	(cd "$WORK" && $LAUNCHER "$OFD" $EXTRA -n 2 tpa_run.ofd > /dev/null)
+	if ! grep -q "normal end" "$WORK/ofd.log" 2>/dev/null; then
+		echo "*** waveamp=$amp : no 'normal end' in $WORK/ofd.log" >&2
+		exit 1
+	fi
 	t=$(grep "TPA: transmission" "$WORK/ofd.log" | tail -1 | awk '{print $4}')
 	if [ -z "$t" ]; then
 		echo "*** no 'TPA: transmission' line in $WORK/ofd.log" >&2

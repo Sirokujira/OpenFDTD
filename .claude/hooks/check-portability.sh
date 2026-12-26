@@ -10,7 +10,7 @@ status=0
 
 # ── (1) 新規 sol/*.c のビルドリスト漏れ ─────────────────────────────
 # CPU ビルドは file(GLOB sol/*.c) だが、CUDA (SOURCES2) と MPI (SOURCES3) は
-# CMakeLists の手書きリスト。CI は CPU 版しかビルドしないので、新しい
+# CMakeLists の手書きリスト。手元の CPU ビルドでは気付けず、新しい
 # sol/*.c を足すと CUDA/MPI ビルドだけが静かに壊れる (リンクエラー)。
 #
 # 判定 : CMakeLists.txt に "sol/<name>" の記載が無く、cuda/<stem>.cu も
@@ -28,7 +28,7 @@ for f in "$root"/sol/*.c; do
 	echo "[hook] sol/$n が CMakeLists.txt のどのソースリストにも入っていません。" >&2
 	echo "       CPU ビルドは glob なので通りますが、CUDA (SOURCES2) と" >&2
 	echo "       MPI (SOURCES3) は手書きリストなのでリンクエラーになります。" >&2
-	echo "       CI は CPU 版しかビルドしないため気付けません。" >&2
+	echo "       手元の CPU ビルドでは気付けません (CI の build-mpi / build-cuda で落ちます)。" >&2
 	echo "       対応 : 各リストに追加する / cuda/$stem.cu を実装する /" >&2
 	echo "              CPU 専用なら README に明記しこのスクリプトの cpu_only に追加する。" >&2
 	status=2
