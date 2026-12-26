@@ -80,6 +80,8 @@ extern void        plot3dNear2d0(int, int, double **, const double [], const dou
 extern void        post(void);
 extern int         post_data(FILE *);
 extern int         readhdf5(void);
+extern double     *power_loss(int, int, int, int, int, int);
+extern void        power_loss_log(FILE *, const double *);
 extern void        readout(FILE *);
 extern void        rectangleContour(double [4][3], double, double, int);
 extern void        rgbColor(double, unsigned char *, unsigned char *, unsigned char *, int);
@@ -121,6 +123,7 @@ extern void        comm_check(int, int, int);
 extern double      comm_cputime(void);
 extern void        comm_feed(void);
 extern int         comm_inproc(int, int, int);
+extern double     *comm_loss(void);
 extern void        comm_near3d(void);
 extern void        comm_snapshot(int, double);
 extern void        comm_snapshot_fields(int, double,

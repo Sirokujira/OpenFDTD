@@ -86,7 +86,6 @@ jobs:
         run: sh data/sample/thread_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-thread
 
       # 熱解析レイヤ : 発熱密度がセル毎の材料を参照していることの検証
-      # (熱解析レイヤは CPU 版のみなので build-mpi / build-cuda では実行しない)
       - name: Validation test — thermal per-cell material
         run: sh data/sample/thermal_material_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-thermal
 
@@ -231,7 +230,6 @@ jobs:
         run: sh data/sample/thread_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-thread
 
       # 熱解析レイヤ : 発熱密度がセル毎の材料を参照していることの検証
-      # (熱解析レイヤは CPU 版のみなので build-mpi / build-cuda では実行しない)
       - name: Validation test — thermal per-cell material
         run: sh data/sample/thermal_material_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-thermal
 
@@ -491,6 +489,14 @@ jobs:
           OFD_ARGS: -p 1 1 2
         run: sh data/sample/tpa_slab_check.sh "$GITHUB_WORKSPACE/bin/ofd_mpi" /tmp/mpi-tpa
 
+      # 発熱密度がセル毎の材料を参照していること (CPU 版と同じスクリプト)。
+      # 分布が分割によらないことは上の decomp_check.sh が見る
+      - name: Validation test — thermal per-cell material (2 processes)
+        env:
+          OFD_LAUNCHER: mpirun --oversubscribe -n 2
+          OFD_ARGS: -p 1 1 2
+        run: sh data/sample/thermal_material_check.sh "$GITHUB_WORKSPACE/bin/ofd_mpi" /tmp/mpi-thermal
+
       # HDF5 の構成。MPI 版は rank 0 だけが書くので、分割しても
       # 表示側の契約が変わらないことを確かめる
       - name: Validation test — HDF5 layout (2 processes)
@@ -572,6 +578,7 @@ jobs:
             /tmp/mpi-decomp/*.log
             /tmp/mpi-network/*.log
             /tmp/mpi-tpa/*.log
+            /tmp/mpi-thermal/*.log
           if-no-files-found: ignore
 
   # CUDA 版 (ofd_cuda) と CUDA+MPI 版 (ofd_cuda_mpi) のビルド検証。
@@ -607,6 +614,12 @@ jobs:
         env:
           OFD_ARGS: -cpu
         run: sh data/sample/tpa_slab_check.sh "$GITHUB_WORKSPACE/bin/ofd_cuda" /tmp/cuda-tpa
+
+      # 発熱密度がセル毎の材料を参照していること (CPU 版と同じスクリプト)
+      - name: Validation test — thermal per-cell material (ofd_cuda, CPU execution mode)
+        env:
+          OFD_ARGS: -cpu
+        run: sh data/sample/thermal_material_check.sh "$GITHUB_WORKSPACE/bin/ofd_cuda" /tmp/cuda-thermal
 
       # HDF5 の構成。CUDA 版はデバイスからホストへ写してから書くので、
       # 書き出しの経路が CPU 版と別になる (実機 GPU で落ちる不具合が
@@ -677,6 +690,12 @@ jobs:
           OFD_ARGS: -cpu -p 1 1 2
         run: sh data/sample/tpa_slab_check.sh "$GITHUB_WORKSPACE/bin/ofd_cuda_mpi" /tmp/cuda-mpi-tpa
 
+      - name: Validation test — thermal per-cell material (ofd_cuda_mpi, 2 processes)
+        env:
+          OFD_LAUNCHER: mpirun --oversubscribe -n 2
+          OFD_ARGS: -cpu -p 1 1 2
+        run: sh data/sample/thermal_material_check.sh "$GITHUB_WORKSPACE/bin/ofd_cuda_mpi" /tmp/cuda-mpi-thermal
+
       - name: Validation test — PML reflection (ofd_cuda_mpi, 2 processes)
         env:
           OFD_LAUNCHER: mpirun --oversubscribe -n 2
@@ -726,4 +745,6 @@ jobs:
             /tmp/cuda-mpi-decomp/*.log
             /tmp/cuda-mpi-network/*.log
             /tmp/cuda-mpi-tpa/*.log
+            /tmp/cuda-thermal/*.log
+            /tmp/cuda-mpi-thermal/*.log
           if-no-files-found: ignore

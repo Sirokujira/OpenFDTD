@@ -20,10 +20,12 @@ HDF5 出力 time_series_data.h5 (sol/outputHdf5.c) の値のテスト。
 */
 
 #include "ofd.h"
+#include "ofd_prototype.h"
 #include "ofd_hdf5.h"
 #include "ofd_test.h"
 #include "hdf5.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -57,6 +59,131 @@ static int64_t read_all(hid_t file, const char *path, hid_t type, void *buf, siz
 	H5Sclose(s);
 	H5Dclose(d);
 	return ret;
+}
+
+/* 節点・成分ごとに違う材料番号 (0..3) */
+static int idval(int c, int i, int j, int k)
+{
+	return ((3 * c) + (2 * i) + j + (3 * k)) % 4;
+}
+
+/*
+発熱密度 power_loss() / power_loss_log() (sol/setupDft.c)
+
+期待値は定義 p = Σ_成分 (σ_e |E|^2 + σ_m |H|^2) / 2 を、節点の値 cval() と
+材料番号 idval() から直接求める。成分ごとに材料番号が違うので、別の成分・別の
+節点の材料を引くと合わない。余白の DFT は -1、材料番号は 3 (σ が最大) にして
+あり、余白を読んでも合わない。
+*/
+static double ploss_expect(const double es[4], const double ms[4], int ifreq, int i, int j, int k)
+{
+	double p = 0;
+	for (int c = 0; c < 6; c++) {
+		const double re = cval(c / 3, ifreq, c % 3, 0, i, j, k);
+		const double im = cval(c / 3, ifreq, c % 3, 1, i, j, k);
+		const int m = idval(c, i, j, k);
+		p += 0.5 * ((c < 3) ? es[m] : ms[m]) * ((re * re) + (im * im));
+	}
+	return p;
+}
+
+static void test_power_loss(float *cf[12])
+{
+	const double es[4] = {0, 0.3, 1.7, 40}, ms[4] = {0.05, 0, 2.5, 70};
+	material_t *material0 = Material;
+	const int64_t nmaterial0 = NMaterial;
+
+	NMaterial = 4;
+	Material = (material_t *)calloc(4, sizeof(material_t));
+	for (int m = 0; m < 4; m++) {
+		Material[m].esgm = es[m];
+		Material[m].msgm = ms[m];
+	}
+
+	id_t *id[6];
+	for (int c = 0; c < 6; c++) {
+		id[c] = (id_t *)malloc((size_t)NN * sizeof(id_t));
+		for (int64_t n = 0; n < NN; n++) id[c][n] = 3;
+		for (int i = 0; i <= Nx; i++) {
+		for (int j = 0; j <= Ny; j++) {
+		for (int k = 0; k <= Nz; k++) {
+			id[c][NA(i, j, k)] = (id_t)idval(c, i, j, k);
+		}
+		}
+		}
+	}
+	iEx = id[0]; iEy = id[1]; iEz = id[2];
+	iHx = id[3]; iHy = id[4]; iHz = id[5];
+	cEx_r = cf[0]; cEx_i = cf[1]; cEy_r = cf[2]; cEy_i = cf[3]; cEz_r = cf[4];  cEz_i = cf[5];
+	cHx_r = cf[6]; cHx_i = cf[7]; cHy_r = cf[8]; cHy_i = cf[9]; cHz_r = cf[10]; cHz_i = cf[11];
+
+	/* 全域と、MPI の担当範囲にあたる途中の箱 */
+	const int box[2][6] = {{0, NXT, 0, NYT, 0, NZT}, {1, 2, 1, 2, 2, 3}};
+	for (int b = 0; b < 2; b++) {
+		const int *r = box[b];
+		double *p = power_loss(r[0], r[1], r[2], r[3], r[4], r[5]);
+		CHECK(p != NULL);
+		if (p == NULL) continue;
+		int ok = 1;
+		int64_t n = 0;
+		for (int ifreq = 0; ifreq < NF; ifreq++) {
+		for (int i = r[0]; i <= r[1]; i++) {
+		for (int j = r[2]; j <= r[3]; j++) {
+		for (int k = r[4]; k <= r[5]; k++) {
+			const double e = ploss_expect(es, ms, ifreq, i, j, k);
+			ok &= (fabs(p[n++] - e) <= 1e-12 * e);
+		}
+		}
+		}
+		}
+		CHECK(ok);
+
+		/* ログの総和 : 不等間隔の格子でセル体積の重みが付くこと */
+		if (b == 0) {
+			const double x3 = Xn[3], z1 = Zn[1];
+			Xn[3] = 0.05; Zn[1] = 0.01;
+			FILE *fp = fopen("ploss_test.log", "w+");
+			CHECK(fp != NULL);
+			if (fp != NULL) {
+				power_loss_log(fp, p);
+				rewind(fp);
+				for (int ifreq = 0; ifreq < NF; ifreq++) {
+					double sum = 0;
+					for (int i = 0; i < Nx; i++) {
+					for (int j = 0; j < Ny; j++) {
+					for (int k = 0; k < Nz; k++) {
+						sum += ploss_expect(es, ms, ifreq, i, j, k)
+						     * (Xn[i + 1] - Xn[i]) * (Yn[j + 1] - Yn[j]) * (Zn[k + 1] - Zn[k]);
+					}
+					}
+					}
+					int f = -1;
+					double v = 0, hz = 0;
+					CHECK(fscanf(fp, " Thermal: dissipated[%d] = %lf (f=%lf Hz)", &f, &v, &hz) == 3);
+					CHECK(f == ifreq);
+					CHECK(fabs(v - sum) <= 1e-6 * sum);
+					CHECK(hz == Freq2[ifreq]);
+				}
+				fclose(fp);
+				remove("ploss_test.log");
+			}
+			Xn[3] = x3; Zn[1] = z1;
+		}
+		free(p);
+	}
+
+	/* 周波数 2 が無ければ NULL で、ログにも HDF5 にも何も出さない */
+	NFreq2 = 0;
+	CHECK(power_loss(0, Nx, 0, Ny, 0, Nz) == NULL);
+	NFreq2 = NF;
+
+	for (int c = 0; c < 6; c++) free(id[c]);
+	iEx = iEy = iEz = iHx = iHy = iHz = NULL;
+	cEx_r = cEx_i = cEy_r = cEy_i = cEz_r = cEz_i = NULL;
+	cHx_r = cHx_i = cHy_r = cHy_i = cHz_r = cHz_i = NULL;
+	free(Material);
+	Material = material0;
+	NMaterial = nmaterial0;
 }
 
 void test_hdf5(void)
@@ -125,14 +252,14 @@ void test_hdf5(void)
 	}
 	}
 
-	/* 損失 {NFreq2, NN} (double) */
-	double *ploss = (double *)malloc((size_t)NF * NN * sizeof(double));
-	for (int64_t n = 0; n < NF * NN; n++) ploss[n] = -1;
+	/* 損失 {NFreq2, Nx+1, Ny+1, Nz+1} (double) */
+	double *ploss = (double *)malloc((size_t)NF * (Nx + 1) * (Ny + 1) * (Nz + 1) * sizeof(double));
+	int64_t nploss = 0;
 	for (int ifreq = 0; ifreq < NF; ifreq++) {
 	for (int i = 0; i <= Nx; i++) {
 	for (int j = 0; j <= Ny; j++) {
 	for (int k = 0; k <= Nz; k++) {
-		ploss[(int64_t)ifreq * NN + NA(i, j, k)] = cval(0, ifreq, 0, 0, i, j, k) + 0.5;
+		ploss[nploss++] = cval(0, ifreq, 0, 0, i, j, k) + 0.5;
 	}
 	}
 	}
@@ -316,6 +443,8 @@ void test_hdf5(void)
 		Xn = sx[0]; Yn = sx[1]; Zn = sx[2]; Xc = sx[3]; Yc = sx[4]; Zc = sx[5];
 		Nx = nx0; Ny = ny0; Nz = nz0; Ni = ni0; Nj = nj0; Nk = nk0; N0 = n00; NN = nn0;
 	}
+
+	test_power_loss(cf);
 
 	/* hdf5 = 0 なら何も作らない */
 	Hdf5Output = 0;

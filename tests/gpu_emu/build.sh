@@ -8,7 +8,7 @@
 # そのまま読む (ここに写しを持つと食い違うため)。
 #
 # 使い方 : build.sh <出力ディレクトリ>
-#   <出力>/ofd_cuda と、mpicxx があれば <出力>/ofd_cuda_mpi ができる
+#   <出力>/ofd_cuda と <出力>/ofd_h5check、mpicxx があれば <出力>/ofd_cuda_mpi ができる
 # 環境変数: CC / CXX (既定 gcc / g++)、MPICC / MPICXX、EMU_CFLAGS (既定 -O2 -g)、JOBS
 
 set -e
@@ -67,6 +67,11 @@ CXX="${CXX:-g++}"
 compile cuda "${CC:-gcc}" "$CXX" $(list SOURCES2) $(list CUDA_SOURCES) src/cuda_Main.cu tests/gpu_emu/cuda_emu.cpp
 $CXX -fopenmp "$OUT"/obj-cuda/*.o -o "$OUT/ofd_cuda" $H5LIBS -lm
 echo "$OUT/ofd_cuda"
+
+# gpu_emu_check.sh が HDF5 の中身を比べるのに使う道具
+# shellcheck disable=SC2086
+${CC:-gcc} $FLAGS $H5FLAGS "$ROOT/tools/h5check.c" -o "$OUT/ofd_h5check" $H5LIBS
+echo "$OUT/ofd_h5check"
 
 MPICXX="${MPICXX:-mpicxx}"
 if command -v "$MPICXX" > /dev/null 2>&1; then

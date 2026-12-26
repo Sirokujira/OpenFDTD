@@ -14,9 +14,10 @@
 #   4. tpa_decomp_check ofd_cuda_mpi   HDM   TPA の成分間 E 交換 (分割によらず一致)
 #   5. decomp_check     ofd_cuda_mpi   HDM   3 次元の問題で分割によらず一致
 #   6. hdf5_post_check  ofd_cuda       HDM   スナップショットを host へ写す経路
+#   7. thermal_material_check ofd_cuda HDM   発熱密度 (近傍界 DFT を host へ写す経路)
 # ofd_cuda_mpi が無ければ 4 / 5 は飛ばす (SKIP と表示する)。
 #
-# 使い方 : gpu_check.sh <ofd_cuda / ofd_cuda_mpi / ofd_post のあるディレクトリ> [作業ディレクトリ]
+# 使い方 : gpu_check.sh <ofd_cuda / ofd_cuda_mpi / ofd_post / ofd_h5check のあるディレクトリ> [作業ディレクトリ]
 #
 # Windows では Git Bash から実行する。実行ファイルの .exe は自動で付ける。
 # MPI のランチャは mpirun があればそれを (--oversubscribe 付きで)、無くて mpiexec
@@ -56,6 +57,10 @@ if [ -z "$CUDA" ]; then
 fi
 if [ -z "$POST" ]; then
 	echo "*** $BIN に ofd_post が無い" >&2
+	exit 2
+fi
+if [ -n "$CUDA_MPI" ] && [ -z "$(exe ofd_h5check)" ]; then
+	echo "*** $BIN に ofd_h5check が無い (cmake --build <ビルド先> --target ofd_h5check)" >&2
 	exit 2
 fi
 
@@ -143,6 +148,9 @@ fi
 
 # 6. HDF5 から後処理 (スナップショットを host へ写す経路)
 run hdf5_post env OFD_ARGS="" sh "$HERE/hdf5_post_check.sh" "$CUDA" "$WORK/hdf5_post"
+
+# 7. 発熱密度
+run thermal env OFD_ARGS="" sh "$HERE/thermal_material_check.sh" "$CUDA" "$WORK/thermal"
 
 say ""
 if [ "$fail" -ne 0 ]; then

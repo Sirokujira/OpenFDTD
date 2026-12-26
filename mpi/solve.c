@@ -282,6 +282,20 @@ void solve(int io, double *tdft, FILE *fp)
         fflush(stdout);
     }
 
+    // 発熱密度 : 総和をログに、分布を HDF5 の /loss に出す。
+    // 集約は全ランクが参加するので rank 条件の外で呼ぶこと。
+    // 材料 ID を解放する memfree2() と、索引を全域に張り替える comm_near3d() より前。
+    {
+        double *ploss = comm_loss();
+        if (io) {
+            power_loss_log(fp, ploss);
+        }
+        if (commRank == 0) {
+            hdf5_write_loss(ploss);
+        }
+        free(ploss);
+    }
+
     // time steps
     Ntime = itime + converged;
 

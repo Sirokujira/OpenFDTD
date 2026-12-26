@@ -216,7 +216,9 @@ Windows は vcpkg (`hdf5[core,zlib]:x64-windows-static-md`)。szip は libaec �
 
 ## 既知の未対応・制限
 
-- **熱解析レイヤは CPU 版 (`sol/solve.c`) のみ**。MPI / CUDA / CUDA+MPI には存在しない。
+- 発熱密度 (`Thermal: dissipated` と HDF5 の `/loss`) は 4 実装とも対応。計算は共通の
+  `power_loss()` (`sol/setupDft.c`)、MPI の集約は `comm_loss()` (`mpi/comm.c`)。
+  温度分布は計算しない。
   熱拡散係数と初期温度はソース内の定数、境界は内点のみ更新の固定境界、セル幅を平均値で
   取るため不等間隔メッシュ非対応、温度配列を周波数ごとに持つ構造。
 - `ofd_post` の coupling / cross_section の HDF5 展開が未実装 (正本は `ofd.out`)。
