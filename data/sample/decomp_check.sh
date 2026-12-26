@@ -8,6 +8,8 @@
 # 1 プロセスの結果と次が一致することを確かめる:
 #   - ofd.log (プロセス数・スレッド数・GPU の一覧とメモリ量・日時・所要時間の行を除く。収束履歴・
 #     インピーダンス表などが入る)
+#   - HDF5 の /loss/P_loss (発熱密度の分布。ofd_h5check で読む。各ランクが担当節点を
+#     計算して mpi/comm.c の comm_loss() が集める。frequency2 の無い入力では両方に無いこと)
 #   - ofd_post の *.log (遠方界・近傍界・給電・観測点の数値)
 #
 # 収束履歴の平均値 (<E> <H>) は各ランクの部分和を Allreduce で足すので、加算順で
@@ -20,6 +22,8 @@
 #   loop_load (負荷) / pbc (周期境界 x, y) / pbc_yz (pbc を回して周期境界 y, z。
 #   平面波は x 方向に進む。z 分割の周期境界の交換 comm_Z(1) を通る) /
 #   pml_reflection (PML・観測点 4 つ) /
+#   vector_lossy_pw (電気・磁気損失のブロック。分割面がブロックを横切る。発熱密度用) /
+#   thermal_slab (損失のある平板が x / y の端まである。端の面の発熱密度の集約漏れ用) /
 #   tpa_half (tpa_slab の TPA 層を x / y とも半分 (1/4 の柱) にしたもの。場が x / y に
 #   一様でなくなり Ey / Ez も立つので、TPA だけが使う E のハロー交換 mpi/comm_E.c と
 #   成分の間の交換の順序 (mpi/solve.c) を通る。x だけ半分では Ey が対称性で 0 になり、
@@ -32,6 +36,7 @@
 #   MPIRUN_OPTS … mpirun のオプション (既定 --oversubscribe)
 #   OFD_ARGS    … ソルバーに渡す追加オプション (例: "-cpu")
 #   OFD_POST    … 後処理 (既定: ソルバーと同じ場所の ofd_post)
+#   OFD_H5CHECK … HDF5 を読む道具 (既定: ソルバーと同じ場所の ofd_h5check)
 #   DECOMP_LIST … 試す分割の一覧 (既定は下記。先頭が基準)
 #   CONV_TOL    … 収束履歴の相対許容差 (既定 1e-5。CUDA 版は単精度の和なので CI では 1e-4)
 
@@ -61,6 +66,20 @@ if [ ! -x "$POST" ]; then
 fi
 
 # ofd.log からプロセス数・スレッド数・メモリ量 (rank 0 の分)・日時・所要時間の行を除く
+H5CHECK="${OFD_H5CHECK:-$(dirname "$OFD")/ofd_h5check}"
+if [ ! -x "$H5CHECK" ] && [ -x "$H5CHECK.exe" ]; then
+	H5CHECK="$H5CHECK.exe"
+fi
+if [ ! -x "$H5CHECK" ]; then
+	echo "*** ofd_h5check not found : $H5CHECK (cmake --build build --target ofd_h5check)" >&2
+	exit 1
+fi
+
+# 発熱密度の分布。パスは標準入力で渡す (Git Bash のパス変換対策, tools/h5check.c)
+dump_loss() {
+	echo /loss/P_loss | "$H5CHECK" -d "$1/time_series_data.h5" > "$1/ploss.txt" 2> /dev/null || echo none > "$1/ploss.txt"
+}
+
 filter_log() {
 	grep -v -E -e 'process=' -e 'thread=' -e '^ *GPU' -e 'Memory size' -e '^  part-' -e '^  total ' \
 	        -e '^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) ' "$1" |
@@ -93,7 +112,7 @@ conv_same() {
 }
 
 status=0
-for b in dipole sphere dipole_couple loop_load pbc pbc_yz pml_reflection tpa_half; do
+for b in dipole sphere dipole_couple loop_load pbc pbc_yz pml_reflection vector_lossy_pw thermal_slab tpa_half; do
 	ref=""
 	OLDIFS=$IFS
 	IFS=';'
@@ -116,7 +135,7 @@ for b in dipole sphere dipole_couple loop_load pbc pbc_yz pml_reflection tpa_hal
 		fi
 		# 前回の結果を消す (同じ作業ディレクトリで再実行したとき、ソルバーが起動しなくても
 		# 古い ofd.log の "normal end" で合格してしまう)
-		rm -f "$d"/*.log "$d/ofd.out"
+		rm -f "$d"/*.log "$d/ofd.out" "$d/time_series_data.h5"
 		# $MPIRUN_OPTS / $EXTRA / $p は複数語に分解させたいので意図的にクォートしない
 		(cd "$d" && $MPIRUN $MPIRUN_OPTS -n "$n" "$OFD" $EXTRA -p $p -n 1 run.ofd > /dev/null 2>&1) || true
 		if ! grep -q "normal end" "$d/ofd.log" 2>/dev/null; then
@@ -128,6 +147,11 @@ for b in dipole sphere dipole_couple loop_load pbc pbc_yz pml_reflection tpa_hal
 		(cd "$d" && "$POST" -n 1 run.ofd > post.txt 2>&1) || true
 		filter_log "$d/ofd.log" > "$d/ofd.filtered"
 		conv_log "$d/ofd.log" > "$d/ofd.conv"
+		dump_loss "$d"
+		if { [ "$b" = vector_lossy_pw ] || [ "$b" = thermal_slab ]; } && ! awk '$1 > 0 { n++ } END { exit (n > 0) ? 0 : 1 }' "$d/ploss.txt"; then
+			echo "*** $b -p $p : 損失のある材料の発熱密度が正でない (/loss/P_loss)" >&2
+			status=1
+		fi
 		if [ -z "$ref" ]; then
 			ref="$d"
 			IFS=';'
@@ -136,6 +160,7 @@ for b in dipole sphere dipole_couple loop_load pbc pbc_yz pml_reflection tpa_hal
 		bad=""
 		cmp -s "$ref/ofd.filtered" "$d/ofd.filtered" || bad="$bad ofd.log"
 		conv_same "$ref/ofd.conv" "$d/ofd.conv" > "$d/conv.txt" || bad="$bad convergence"
+		cmp -s "$ref/ploss.txt" "$d/ploss.txt" || bad="$bad /loss/P_loss"
 		nlog=1
 		for f in "$ref"/*.log; do
 			g=$(basename "$f")
@@ -149,7 +174,7 @@ for b in dipole sphere dipole_couple loop_load pbc pbc_yz pml_reflection tpa_hal
 			diff "$ref/ofd.filtered" "$d/ofd.filtered" | head -6 || true
 			status=1
 		else
-			echo "$b -p $p : $nlog logs identical -> OK"
+			echo "$b -p $p : $nlog logs + P_loss identical -> OK"
 		fi
 		IFS=';'
 	done

@@ -24,7 +24,8 @@ paths:
 `.claude/rules/build-targets.md` を必ず読むこと。CPU (`sol/`) にだけ追加した
 機能は **README に CUDA/MPI の対応状況を明記する**。
 現状: `tpa` (二光子吸収) と `waveamp` (CW 波源) は CPU / MPI / CUDA /
-CUDA+MPI の 4 実装すべて対応済み。熱解析レイヤは CPU (`sol/solve.c`) のみ。
+CUDA+MPI の 4 実装すべて対応済み。発熱密度 (`power_loss()`、`sol/setupDft.c`。
+MPI の集約は `comm_loss()`) も 4 実装すべて対応済み。
 
 ## 平面波の波源と近傍界 DFT の正規化
 

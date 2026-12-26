@@ -132,9 +132,10 @@ void hdf5_write_freqdomain(
    (outputChars() の calcPin() の後に呼ぶ。閉じたファイルを開き直して書く)。 */
 void hdf5_write_post_feed(void);
 
-/* 損失電力密度を /loss に書く。ploss は {NFreq2, NN} の配列。
+/* 損失電力密度を /loss に書く。ploss は全域の
+   {NFreq2, Nx+1, Ny+1, Nz+1} の配列 (power_loss() / comm_loss() の戻り値)。
    値は入射振幅 1 あたりの相対量 (上のファイル構成の注記を参照)。
-   NULL 可 (熱解析なしの場合)。 */
+   NULL 可 (NFreq2 = 0 の場合)。 */
 void hdf5_write_loss(const double *ploss);
 
 /* 収束履歴を /convergence に書く。 */

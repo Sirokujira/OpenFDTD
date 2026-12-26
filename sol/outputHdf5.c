@@ -537,8 +537,7 @@ void hdf5_write_loss(const double *ploss)
 {
 	hid_t gid;
 	float *buf;
-	int ifreq, i, j, k;
-	int64_t m = 0;
+	size_t m, size;
 	hsize_t dims[4];
 
 	if ((h5file < 0) || (ploss == NULL) || (NFreq2 <= 0)) return;
@@ -546,22 +545,15 @@ void hdf5_write_loss(const double *ploss)
 	gid = H5Gcreate(h5file, "/loss", H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
 	if (gid < 0) return;
 
-	buf = (float *)malloc((size_t)NFreq2 * node_count() * sizeof(float));
+	size = (size_t)NFreq2 * node_count();
+	buf = (float *)malloc(size * sizeof(float));
 	if (buf == NULL) {
 		H5Gclose(gid);
 		return;
 	}
 
-	/* ploss は {NFreq2, NN} (NN はソルバー内部の 1 次元添字) */
-	for (ifreq = 0; ifreq < NFreq2; ifreq++) {
-		const int64_t off = (int64_t)ifreq * NN;
-		for (i = 0; i <= Nx; i++) {
-		for (j = 0; j <= Ny; j++) {
-		for (k = 0; k <= Nz; k++) {
-			buf[m++] = (float)ploss[off + NA(i, j, k)];
-		}
-		}
-		}
+	for (m = 0; m < size; m++) {
+		buf[m] = (float)ploss[m];
 	}
 
 	dims[0] = (hsize_t)NFreq2;

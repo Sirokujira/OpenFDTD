@@ -80,9 +80,10 @@ extern void        plot3dNear2d0(int, int, double **, const double [], const dou
 extern void        post(void);
 extern int         post_data(FILE *);
 extern int         readhdf5(void);
+extern double     *power_loss(int, int, int, int, int, int);
+extern void        power_loss_log(FILE *, const double *);
 extern void        readout(FILE *);
 extern void        rectangleContour(double [4][3], double, double, int);
-extern void        rgbColor(double, unsigned char *, unsigned char *, unsigned char *, int);
 extern void        setup(void);
 extern void        setupABCsize(void);
 extern void        setupDft(void);
@@ -121,6 +122,7 @@ extern void        comm_check(int, int, int);
 extern double      comm_cputime(void);
 extern void        comm_feed(void);
 extern int         comm_inproc(int, int, int);
+extern double     *comm_loss(void);
 extern void        comm_near3d(void);
 extern void        comm_snapshot(int, double);
 extern void        comm_snapshot_fields(int, double,
@@ -142,14 +144,6 @@ extern void        mpi_close(void);
 
 // C + CUDA
 extern void        average(double []);
-extern void        dftNear1d(int, int *, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *);
-extern void        dftNear1dX(int, int, int64_t, int64_t, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *);
-extern void        dftNear1dY(int, int, int64_t, int64_t, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *);
-extern void        dftNear1dZ(int, int, int64_t, int64_t, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *);
-extern void        dftNear2d(int, int *, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *);
-extern void        dftNear2dX(int, int64_t, int64_t, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *);
-extern void        dftNear2dY(int, int64_t, int64_t, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *);
-extern void        dftNear2dZ(int, int64_t, int64_t, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *, d_complex_t *);
 extern void        dftNear3d(int);
 extern void        efeed(int);
 extern void        eload(void);

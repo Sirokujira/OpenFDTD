@@ -13,7 +13,7 @@ GUI フロントエンド [OpenFDTD-X](https://github.com/Sirokujira/OpenFDTD-X)
 | `src/sol_Main.c` | ソルバー `ofd` のエントリ。入力読込 → セットアップ → `solve()` → 出力 |
 | `src/post_Main.c` | ポストプロセッサ `ofd_post` のエントリ。`post_data()` → `readout()` → `post()` |
 | `sol/` | 処理本体: Yee 格子更新 (`updateEx..updateHz`)、境界条件 (Mur/PML/PBC)、給電/平面波、近傍界 DFT (`dftNear3d`)、遠方界 (`farfield`)、S パラメータ/入力インピーダンス/結合度/散乱断面積の出力 |
-| `sol/solve.c` | メイン時間ループ。平均収束判定に加え、**HDF5 時系列出力と熱解析レイヤ (実験的)** を含む |
+| `sol/solve.c` | メイン時間ループ。平均収束判定に加え、**HDF5 時系列出力と発熱密度の出力 (実験的)** を含む |
 | `post/` | 描画・出力: ev2/ev3 図形 (`ev2d`/`ev3d`)、周波数特性・遠方界・近傍界プロット、HDF5 読込 (`readhdf5`) |
 | `mpi/`, `cuda/` | MPI 並列版 (`ofd_mpi`) と CUDA 版 (`ofd_cuda`) の差し替えカーネル |
 | `include/` | 共有ヘッダ (`ofd.h` のグローバル格子/配列、`ofd_prototype.h`) |
@@ -184,7 +184,8 @@ dipole サンプルで、`/timeseries` `/freqdomain` `/geometry` のいずれも
 
 ### 発熱密度 (熱解析の入力、実験的)
 
-`sol/solve.c` は DFT 済み電磁界から発熱密度 P_loss を計算し、
+4 実装 (`ofd` / `ofd_mpi` / `ofd_cuda` / `ofd_cuda_mpi`) とも、DFT 済み電磁界から
+発熱密度 P_loss を計算し (共通の `power_loss()`、`sol/setupDft.c`)、
 `ofd.log` と HDF5 の `/loss/P_loss` に書き出します。
 **温度分布そのものは計算しません** (理由は下の制約を参照)。
 
@@ -214,8 +215,8 @@ sh data/sample/thermal_material_check.sh /path/to/bin/ofd /tmp/thermal
 
 現状は次の制約があります:
 
-- **CPU 版 (`ofd`) のみ**。`ofd_mpi` / `ofd_cuda` / `ofd_cuda_mpi` には
-  このレイヤ自体が存在しません
+- **CUDA 版の発熱密度は実機 GPU では未確認**です (`-cpu` 実行と CI の代用層
+  `data/sample/gpu_emu_check.sh` では、CPU での計算と一致することを確認済み)
 - **P_loss は絶対値 (W/m³) ではなく入射振幅 1 あたりの相対量**です。
   実際の W/m³ にするには入射電力からの換算が要ります
 - **温度分布は計算しません**。以前は 3 次元熱拡散
@@ -551,7 +552,7 @@ sh data/sample/gpu_emu_check.sh /tmp/gpu-emu /tmp/gpu-emu-check
 転送の向きや `d_Param` の転送漏れ・grid の不足を検出します。実機の丸め、同時実行でだけ
 起きる競合、ドライバの問題は見られないので、下の実機確認は省けません。
 
-まとめて走らせるには `data/sample/gpu_check.sh` を使います (下の 1〜3 に加えて
+まとめて走らせるには `data/sample/gpu_check.sh` を使います (下の 1〜4 に加えて
 `-cpu` との透過率の比較までを行い、`<作業>/gpu_check_summary.txt` に結果を残します。
 MPI のランチャは `mpirun` / `mpiexec` を自動で選びます):
 
@@ -565,7 +566,8 @@ MS-MPI の `mpiexec` は `--oversubscribe` を受け付けないので、`MPIRUN
 空白 1 文字を渡して既定のオプションを消します。
 
 ```sh
-B=/path/to/bin          # ofd_cuda(.exe) / ofd_cuda_mpi(.exe) / ofd_post(.exe) のある場所
+B=/path/to/bin          # ofd_cuda(.exe) / ofd_cuda_mpi(.exe) / ofd_post(.exe) /
+                        # ofd_h5check(.exe) のある場所
 
 # 1. TPA の解析解 (平面波 + TPA + 観測点。透過率測定が device の E を読む経路)
 sh data/sample/tpa_slab_check.sh "$B/ofd_cuda.exe" /tmp/gpu-tpa
@@ -579,6 +581,9 @@ MPIRUN=mpiexec MPIRUN_OPTS=" " DECOMP_LIST="1 1 1;1 1 2;2 1 1;1 2 1" CONV_TOL=1e
 
 # 3. HDF5 から後処理 (スナップショットを host へ写す経路)
 sh data/sample/hdf5_post_check.sh "$B/ofd_cuda.exe" /tmp/gpu-h5post
+
+# 4. 発熱密度 (近傍界 DFT を host へ写す経路)
+sh data/sample/thermal_material_check.sh "$B/ofd_cuda.exe" /tmp/gpu-thermal
 ```
 
 合格の基準:
@@ -586,7 +591,7 @@ sh data/sample/hdf5_post_check.sh "$B/ofd_cuda.exe" /tmp/gpu-h5post
 - どの実行も `normal end` まで進むこと (0xC0000005 などで落ちないこと)
 - 1 の 3 点が解析解の ±7% に入ること。透過率は `-cpu` の値 (0.646838) と
   float の精度の範囲 (6 桁目まで) で一致すること
-- 2 / 3 が `passed` で終わること。2 の透過率は分割によらず同じ値になること
+- 2 / 3 / 4 が `passed` で終わること。2 の透過率は分割によらず同じ値になること
   (観測点 1 点の値の最大なので総和の順序に依存しない)
 
 確認したら、日付・環境・結果を上の段落と CLAUDE.md / AGENTS.md の CI の節に
@@ -632,14 +637,16 @@ grep "normal end" ofd.log
     (AppleClang) / Windows (MSVC) で CPU ビルド + dipole サンプルの
     スモーク実行 (`normal end` 判定) + TPA スラブ検証 (解析解 ±7% 判定) +
     ベクトル化更新経路の一致検証 + HDF5 構成の検査。
-    Linux / macOS では熱解析のセル毎材料検証、
+    Linux / macOS では発熱密度のセル毎材料検証、
     Linux ではさらに平面波散乱の Mie 検証 (完全導体球 RCS) を実行
   - `build-mpi` — `ofd_mpi` をビルドし、dipole の 1/2 プロセス一致、
-    TPA の領域分割不変性 (5 通り)、2 プロセスでの解析解、
+    TPA の領域分割不変性 (5 通り)、3 次元の問題の領域分割不変性
+    (ログ・後処理・発熱密度の分布)、2 プロセスでの解析解と発熱密度、
     2 プロセスでのベクトル化経路の一致と HDF5 構成を判定
   - `build-cuda` — `ofd_cuda` と `ofd_cuda_mpi` を nvcc でビルドし、
     `-cpu` 実行で解析解・領域分割不変性・ベクトル化経路の一致・
-    HDF5 構成を判定 (ランナーに GPU が無いためカーネル起動構成は未検証)
+    HDF5 構成・発熱密度を判定。GPU カーネルは CUDA の代用層
+    (`data/sample/gpu_emu_check.sh`) で実行する (ランナーに GPU は無い)
 - ビルド成果物は artifact (`ofd-linux-x64` / `ofd-macos-arm64`) に保存
 - `v*` タグを push すると GitHub Release に `ofd-<platform>.tar.gz` が
   自動添付されます (OpenFDTD-X や nightly 統合テストの取得元)

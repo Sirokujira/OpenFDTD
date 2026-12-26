@@ -248,9 +248,6 @@ void solve(int io, double *tdft, FILE *fp)
                 fflush(fp);
                 fflush(stdout);
 
-                // copy near3d from device to host
-                memcopy3_gpu();
-
                 // HDF5 : 瞬時値スナップショット (sol/outputHdf5.c)。
                 // HDM では device → host コピーを挟む (snapshot_host_fields)。
                 if (hdf5_snapshot_enabled(itime)) {
@@ -299,8 +296,23 @@ void solve(int io, double *tdft, FILE *fp)
     // copy point from device to host
     if (GPU) {
         copy_to_host();
-        // DFT 配列 (cEx_r 等) は UM なので、ホストから読む前に同期する
         cudaDeviceSynchronize();
+    }
+
+    // copy near3d from device to host
+    // (以前は出力のたびにも呼んでおり、そのたびに cEx_r 等を malloc し直して
+    //  リークしていた。使うのはここから後だけなので 1 度でよい)
+    memcopy3_gpu();
+
+    // 発熱密度 : 総和をログに、分布を HDF5 の /loss に出す
+    // (cEx_r 等を host に写した後、材料 ID を使い終わる前)
+    {
+        double *ploss = power_loss(0, Nx, 0, Ny, 0, Nz);
+        if (io) {
+            power_loss_log(fp, ploss);
+        }
+        hdf5_write_loss(ploss);
+        free(ploss);
     }
 
     // HDF5 : 周波数領域の最終結果・収束履歴・メタデータ (sol/outputHdf5.c)
@@ -313,9 +325,6 @@ void solve(int io, double *tdft, FILE *fp)
     // free
     snapshot_host_free();
     memfree2_gpu();
-
-    // copy near3d from device to host
-    memcopy3_gpu();
 
     // free
     memfree3_gpu();

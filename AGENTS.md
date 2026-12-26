@@ -190,9 +190,9 @@ OFD_LAUNCHER="mpirun --oversubscribe -n 2" OFD_ARGS="-p 1 1 2" \
 
 | ジョブ | ビルドするもの | 検証 |
 |---|---|---|
-| `build-cpu` / `build-macos` / `build-windows` | `ofd`, `ofd_post` | dipole スモーク + TPA 解析解 (Linux/macOS は熱解析、Linux は RCS も) |
-| `build-mpi` | `ofd_mpi`, `ofd_post` | dipole の 1/2 プロセス一致 + 分割不変性 + TPA 解析解 (2 プロセス) |
-| `build-cuda` | `ofd_cuda`, `ofd_cuda_mpi` | `-cpu` 実行で TPA 解析解 + 分割不変性、代用層で GPU カーネルを実行 (`gpu_emu_check.sh`) |
+| `build-cpu` / `build-macos` / `build-windows` | `ofd`, `ofd_post` | dipole スモーク + TPA 解析解 (Linux/macOS は発熱密度、Linux は RCS も) |
+| `build-mpi` | `ofd_mpi`, `ofd_post` | dipole の 1/2 プロセス一致 + 分割不変性 + TPA 解析解・発熱密度 (2 プロセス) |
+| `build-cuda` | `ofd_cuda`, `ofd_cuda_mpi` | `-cpu` 実行で TPA 解析解 + 発熱密度 + 分割不変性、代用層で GPU カーネルを実行 (`gpu_emu_check.sh`) |
 
 ランナーに GPU は無いので CUDA 版の検証は `-cpu` (GPU を使わない実行モード) で行う。
 セル毎の演算は `__host__ __device__` の共通関数なので物理の正しさは判定できる。
@@ -216,12 +216,10 @@ Windows は vcpkg (`hdf5[core,zlib]:x64-windows-static-md`)。szip は libaec �
 
 ## 既知の未対応・制限
 
-- **熱解析レイヤは CPU 版 (`sol/solve.c`) のみ**。MPI / CUDA / CUDA+MPI には存在しない。
-  熱拡散係数と初期温度はソース内の定数、境界は内点のみ更新の固定境界、セル幅を平均値で
-  取るため不等間隔メッシュ非対応、温度配列を周波数ごとに持つ構造。
-- `ofd_post` の coupling / cross_section の HDF5 展開が未実装 (正本は `ofd.out`)。
-- `include/ofd_prototype.h` に定義の無い宣言が残っている
-  (`dftNear1d` / `dftNear1dX/Y/Z` / `dftNear2d` / `dftNear2dX/Y/Z` / `rgbColor`)。
+- 発熱密度 (`Thermal: dissipated` と HDF5 の `/loss`) は 4 実装とも対応。計算は共通の
+  `power_loss()` (`sol/setupDft.c`)、MPI の集約は `comm_loss()` (`mpi/comm.c`)。
+  値は入射振幅 1 あたりの相対量。温度分布は計算しない (理由は README の「発熱密度」)。
 - `datalib/` (`.ofd` をプログラム生成する C API、5 ファイル) は CMake から参照されて
   おらずビルド対象外・テストなし。
-- 遠方界の正規化そのものは精密には未検証 (Mie 比較で桁と傾向は確認済み)。
+- 遠方界の正規化は、給電では半波長ダイポールの放射電力と利得 (±3%、`dipole_gain_check.sh`)、
+  平面波では Mie 解との比較 (0.625〜1.6 倍、`sphere_rcs_check.sh`) で確かめている。

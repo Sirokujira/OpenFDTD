@@ -39,6 +39,7 @@ mkdir -p "$WORK"
 
 # $1 = 入力ファイル名 -> "Thermal: dissipated[0]" の値を返す
 run_case() {
+	rm -f "$WORK/ofd.log"   # 前回・前のケースのログを読まないように
 	# $LAUNCHER / $EXTRA は複数語に分解させたいので意図的にクォートしない
 	(cd "$WORK" && $LAUNCHER "$OFD" $EXTRA -n 2 "$1" > /dev/null)
 	if ! grep -q "normal end" "$WORK/ofd.log"; then
