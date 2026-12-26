@@ -637,14 +637,16 @@ grep "normal end" ofd.log
     (AppleClang) / Windows (MSVC) で CPU ビルド + dipole サンプルの
     スモーク実行 (`normal end` 判定) + TPA スラブ検証 (解析解 ±7% 判定) +
     ベクトル化更新経路の一致検証 + HDF5 構成の検査。
-    Linux / macOS では熱解析のセル毎材料検証、
+    Linux / macOS では発熱密度のセル毎材料検証、
     Linux ではさらに平面波散乱の Mie 検証 (完全導体球 RCS) を実行
   - `build-mpi` — `ofd_mpi` をビルドし、dipole の 1/2 プロセス一致、
-    TPA の領域分割不変性 (5 通り)、2 プロセスでの解析解、
+    TPA の領域分割不変性 (5 通り)、3 次元の問題の領域分割不変性
+    (ログ・後処理・発熱密度の分布)、2 プロセスでの解析解と発熱密度、
     2 プロセスでのベクトル化経路の一致と HDF5 構成を判定
   - `build-cuda` — `ofd_cuda` と `ofd_cuda_mpi` を nvcc でビルドし、
     `-cpu` 実行で解析解・領域分割不変性・ベクトル化経路の一致・
-    HDF5 構成を判定 (ランナーに GPU が無いためカーネル起動構成は未検証)
+    HDF5 構成・発熱密度を判定。GPU カーネルは CUDA の代用層
+    (`data/sample/gpu_emu_check.sh`) で実行する (ランナーに GPU は無い)
 - ビルド成果物は artifact (`ofd-linux-x64` / `ofd-macos-arm64`) に保存
 - `v*` タグを push すると GitHub Release に `ofd-<platform>.tar.gz` が
   自動添付されます (OpenFDTD-X や nightly 統合テストの取得元)

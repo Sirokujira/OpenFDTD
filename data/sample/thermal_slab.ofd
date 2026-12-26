@@ -3,7 +3,7 @@ OpenFDTD 4 2
 # thermal_slab.ofd — 熱解析レイヤ (発熱密度) のセル毎材料参照の検証
 #
 # 目的
-#   sol/solve.c の calculatePowerLoss がセル毎に材料 ID (iEx..iHz) を引いて
+#   sol/setupDft.c の power_loss (4 実装で共用) がセル毎に材料 ID (iEx..iHz) を引いて
 #   σ_e / σ_m を取り出していることを外から確認する。
 #   以前は材料 0 (真空) の σ を全セルに使っていたため、どんな構造を置いても
 #   電界による損失は恒等的に 0 だった。

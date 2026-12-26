@@ -190,9 +190,9 @@ OFD_LAUNCHER="mpirun --oversubscribe -n 2" OFD_ARGS="-p 1 1 2" \
 
 | ジョブ | ビルドするもの | 検証 |
 |---|---|---|
-| `build-cpu` / `build-macos` / `build-windows` | `ofd`, `ofd_post` | dipole スモーク + TPA 解析解 (Linux/macOS は熱解析、Linux は RCS も) |
-| `build-mpi` | `ofd_mpi`, `ofd_post` | dipole の 1/2 プロセス一致 + 分割不変性 + TPA 解析解 (2 プロセス) |
-| `build-cuda` | `ofd_cuda`, `ofd_cuda_mpi` | `-cpu` 実行で TPA 解析解 + 分割不変性、代用層で GPU カーネルを実行 (`gpu_emu_check.sh`) |
+| `build-cpu` / `build-macos` / `build-windows` | `ofd`, `ofd_post` | dipole スモーク + TPA 解析解 (Linux/macOS は発熱密度、Linux は RCS も) |
+| `build-mpi` | `ofd_mpi`, `ofd_post` | dipole の 1/2 プロセス一致 + 分割不変性 + TPA 解析解・発熱密度 (2 プロセス) |
+| `build-cuda` | `ofd_cuda`, `ofd_cuda_mpi` | `-cpu` 実行で TPA 解析解 + 発熱密度 + 分割不変性、代用層で GPU カーネルを実行 (`gpu_emu_check.sh`) |
 
 ランナーに GPU は無いので CUDA 版の検証は `-cpu` (GPU を使わない実行モード) で行う。
 セル毎の演算は `__host__ __device__` の共通関数なので物理の正しさは判定できる。
