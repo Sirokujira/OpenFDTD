@@ -7,7 +7,12 @@ input data
 #include "ofd.h"
 #include "ofd_prototype.h"
 
-#define MAXTOKEN 1000
+// 1 行の長さとトークン数の上限。以前は行バッファが BUFSIZ で、処理系によって違う
+// (glibc 8192 / macOS 1024 / MSVC 512) ため、区間の多い xmesh の行が Windows では
+// 途中で切れていた。トークン数が MAXTOKEN に達した行は偶数個になるので
+// xmesh / ymesh / zmesh では入力エラーになる
+#define MAXLINE  65536
+#define MAXTOKEN 4000
 
 
 int input_data(FILE *fp)
@@ -22,10 +27,10 @@ int input_data(FILE *fp)
 	int    nload = 0;
 	double *xload = NULL, *yload = NULL, *zload = NULL, *pload = NULL;
 	char   *dload = NULL, *cload = NULL;
-	char   prog[BUFSIZ];
-	char   strline[BUFSIZ], strkey[BUFSIZ], strsave[BUFSIZ];
-	char   strprop[BUFSIZ];
-	char   *token[MAXTOKEN];
+	char   prog[MAXLINE];
+	char   strline[MAXLINE], strkey[MAXLINE], strsave[MAXLINE];
+	char   strprop[MAXLINE];
+	char   *token[MAXTOKEN + 1];   // + 1 : tokenize() が書く終端の NULL
 	const int array_inc = 10000;		// reduce malloc times
 	const char sep[] = " \t";			// separator
 	const char errfmt1[] = "*** too many %s data #%d\n";
@@ -143,7 +148,7 @@ int input_data(FILE *fp)
 			nline++;
 		}
 		else if (!strcmp(strkey, "title")) {
-			// Title は 256 バイト固定 (行バッファは BUFSIZ)。長い title で
+			// Title は 256 バイト固定 (行バッファは MAXLINE)。長い title で
 			// あふれないよう切り詰める
 			strncpy(Title, strchr(strsave, '=') + 2, sizeof(Title) - 1);
 			Title[sizeof(Title) - 1] = '\0';
