@@ -594,6 +594,102 @@ void comm_point(void)
 
 
 // send near3d data to root process
+// 発熱密度を rank 0 に集める。
+//
+// 戻り値 : rank 0 = 全域の {NFreq2, Nx+1, Ny+1, Nz+1} (呼び出し側で free) /
+//          他ランク、または NFreq2 = 0 なら NULL
+//
+// 隣と共有する境界の節点は + 側のランクの担当とする (- 側のランクでは、
+// 面に垂直な E 成分など節点より + 側にある成分が担当外で 0 のため)。
+// 担当節点では 6 成分とも自分の DFT と材料 ID で揃う。
+//
+// **全ランクが呼ぶこと。** 索引を張り替える comm_near3d() より前に呼ぶ。
+double *comm_loss(void)
+{
+	if (NFreq2 <= 0) return NULL;
+
+	int box[6];
+	box[0] = iMin; box[1] = (iMax == Nx) ? Nx : iMax - 1;
+	box[2] = jMin; box[3] = (jMax == Ny) ? Ny : jMax - 1;
+	box[4] = kMin; box[5] = (kMax == Nz) ? Nz : kMax - 1;
+
+	double *p = power_loss(box[0], box[1], box[2], box[3], box[4], box[5]);
+
+#ifdef _MPI
+	if (commSize > 1) {
+		const int tag = 0;
+		const int64_t gj = Ny + 1;
+		const int64_t gk = Nz + 1;
+		const int64_t gn = (Nx + 1) * gj * gk;
+		double *g = NULL;
+
+		if (commRank == 0) {
+			g = (double *)malloc((size_t)(NFreq2 * gn) * sizeof(double));
+			if (g == NULL) {
+				fprintf(stderr, "*** power loss gather malloc error (nodes=%zu)\n", (size_t)gn);
+				fflush(stderr);
+				MPI_Abort(MPI_COMM_WORLD, 1);
+			}
+		}
+
+		// 周波数ごとに送る (1 通の要素数を int に収めるため)
+		for (int irank = 0; irank < commSize; irank++) {
+			if ((commRank != 0) && (commRank != irank)) continue;
+
+			int b[6];
+			memcpy(b, box, sizeof(b));
+			if (irank > 0) {
+				if (commRank == 0) {
+					MPI_Recv(b, 6, MPI_INT, irank, tag, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+				}
+				else {
+					MPI_Send(b, 6, MPI_INT, 0, tag, MPI_COMM_WORLD);
+				}
+			}
+			const int64_t nj = b[3] - b[2] + 1;
+			const int64_t nk = b[5] - b[4] + 1;
+			const int64_t nbox = (b[1] - b[0] + 1) * nj * nk;
+
+			double *r = NULL;
+			if ((commRank == 0) && (irank > 0)) {
+				r = (double *)malloc((size_t)nbox * sizeof(double));
+				if (r == NULL) {
+					fprintf(stderr, "*** power loss recv buffer malloc error (nodes=%zu)\n", (size_t)nbox);
+					fflush(stderr);
+					MPI_Abort(MPI_COMM_WORLD, 1);
+				}
+			}
+
+			for (int ifreq = 0; ifreq < NFreq2; ifreq++) {
+				if (commRank != 0) {
+					MPI_Send(p + (ifreq * nbox), (int)nbox, MPI_DOUBLE, 0, tag, MPI_COMM_WORLD);
+					continue;
+				}
+				const double *q = p + (ifreq * nbox);
+				if (irank > 0) {
+					MPI_Recv(r, (int)nbox, MPI_DOUBLE, irank, tag, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+					q = r;
+				}
+				for (int i = b[0]; i <= b[1]; i++) {
+				for (int j = b[2]; j <= b[3]; j++) {
+					memcpy(g + (ifreq * gn) + (((i * gj) + j) * gk) + b[4],
+					       q + ((((i - b[0]) * nj) + (j - b[2])) * nk),
+					       (size_t)nk * sizeof(double));
+				}
+				}
+			}
+			free(r);
+		}
+
+		free(p);
+		p = g;
+	}
+#endif
+
+	return p;
+}
+
+
 void comm_near3d(void)
 {
 #ifdef _MPI

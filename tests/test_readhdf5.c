@@ -4,7 +4,7 @@ test_readhdf5.c
 HDF5 の書き手 (sol/outputHdf5.c) と読み手 readhdf5() (post/readhdf5.c) の往復。
 
 readhdf5() は ofd.out (readout) から HDF5 へ移行するための読み手で、既定では
-呼ばれない (src/post_Main.c の NOTE。coupling / 断面積の展開が未実装)。
+呼ばれない (ofd_post の -h5 で選ぶ。src/post_Main.c の NOTE)。
 既定で呼ばれないため、書き手側でパスや型を変えても気付けない
 (実際に /geometry や /convergence へ移したときに長く壊れていた、
 data/sample/hdf5_layout_check.sh の冒頭)。ここでは書き手が出す項目のうち

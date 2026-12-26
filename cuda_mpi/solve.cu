@@ -301,10 +301,6 @@ void solve(int io, double *tdft, FILE *fp)
                 fprintf(stdout, "%s\n", str);
                 fflush(fp);
                 fflush(stdout);
-                
-                // copy near3d from device to host
-                memcopy3_gpu();
-
             }
 
             // HDF5 : 瞬時値スナップショット
@@ -369,6 +365,24 @@ void solve(int io, double *tdft, FILE *fp)
         copy_to_host();
     }
 
+    // copy near3d from device to host (ここから後でしか使わないので 1 度だけ)
+    if (GPU) cudaDeviceSynchronize();
+    memcopy3_gpu();
+
+    // 発熱密度 : 総和をログに、分布を HDF5 の /loss に出す。
+    // 集約は全ランクが参加するので rank 条件の外で呼ぶこと。
+    // cEx_r 等を host に写した後、索引を全域に張り替える comm_near3d() より前。
+    {
+        double *ploss = comm_loss();
+        if (io) {
+            power_loss_log(fp, ploss);
+        }
+        if (commRank == 0) {
+            hdf5_write_loss(ploss);
+        }
+        free(ploss);
+    }
+
     // グループの作成前に同期
     //MPI_Barrier(MPI_COMM_WORLD);
 
@@ -378,9 +392,6 @@ void solve(int io, double *tdft, FILE *fp)
     // free
     snapshot_host_free();
     memfree2_gpu();
-
-    // copy near3d from device to host
-    memcopy3_gpu();
 
     // free
     memfree3_gpu();

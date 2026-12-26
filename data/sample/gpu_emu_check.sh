@@ -42,7 +42,7 @@ TRACE="$WORK/launches.txt"
 JOBS="${JOBS:-$(( ($(nproc 2>/dev/null || echo 2) + 1) / 2 ))}"
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-1}"
 
-for f in ofd_cuda ofd_cuda_mpi; do
+for f in ofd_cuda ofd_cuda_mpi ofd_h5check; do
 	if [ ! -x "$BIN/$f" ]; then
 		echo "*** $BIN/$f が無い (tests/gpu_emu/build.sh で作る)" >&2
 		exit 2
@@ -72,6 +72,12 @@ need() {
 # 結果の比較 : $1 = 基準, $2 = 対象
 #   ofd.out : 違うバイトの範囲が収束履歴 (Eiter / Hiter = 16 バイト × 出力回数) に収まること
 #   ofd.log : 収束履歴は許容差付き、ほかはモードの表示・メモリ量・日時・時間の行を除いて一致
+#   /loss/P_loss : 一致
+# 発熱密度の分布 (HDF5 の /loss/P_loss)。frequency2 の無い入力には無いので none とする
+dump_loss() {
+	echo /loss/P_loss | "$BIN/ofd_h5check" -d "$1/time_series_data.h5" > "$1/ploss.txt" 2> /dev/null || echo none > "$1/ploss.txt"
+}
+
 same() {
 	nit=$(conv "$1/ofd.log" | wc -l)
 	[ "$(wc -c < "$1/ofd.out")" -eq "$(wc -c < "$2/ofd.out")" ] || { echo "ofd.out の大きさが違う"; return 1; }
@@ -88,6 +94,9 @@ same() {
 		  if (r[1] != $1) bad = 1
 		  for (c = 2; c <= 3; c++) { d = r[c] - $c; if (d < 0) d = -d; if (!(d <= tol * r[c] + 2e-6)) bad = 1 } }
 		END { exit (bad || m != n) ? 1 : 0 }' "$1/conv.txt" "$2/conv.txt" || { echo "収束履歴が違う"; return 1; }
+	dump_loss "$1"
+	dump_loss "$2"
+	cmp -s "$1/ploss.txt" "$2/ploss.txt" || { echo "/loss/P_loss (発熱密度) が違う"; return 1; }
 }
 conv() { awk 'NF == 3 && $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9.e+-]+$/ && $3 ~ /^[0-9.e+-]+$/' "$1"; }
 body() {
@@ -104,7 +113,7 @@ run_case() {
 	for m in cpu hdm um rev vec x2 y2 z2; do
 		d="$WORK/$b/$m"
 		mkdir -p "$d"
-		rm -f "$d"/*.log "$d/ofd.out"
+		rm -f "$d"/*.log "$d/ofd.out" "$d/time_series_data.h5"
 		make_input "$b" "$2" > "$d/run.ofd"
 		need "$b" "$d/run.ofd" || { echo "*** $b : 書き換える行が見つからない"; touch "$WORK/$b/failed"; return 0; }
 		run="$BIN/ofd_cuda"
