@@ -201,20 +201,22 @@ def test_near2d_phase_is_not_clipped(tmp_path):
     assert 'Y = 0[m]' in plt.figure(plt.get_fignums()[0]).axes[0].get_title()
 
 
-def test_ofd_shows_geometry_and_exits(tmp_path, monkeypatch):
-    """plot3dgeom = 1 : 形状を描いて表示し、計算せずに終わる (C 版と同じ)"""
+# 1 : 直方体の 12 辺と給電点、2 : 1 セルの直方体にある Ex, Ey, Ez が 4 本ずつ
+@pytest.mark.parametrize('mode, lines', [(1, 12 + 1), (2, 12)])
+def test_ofd_shows_geometry_and_exits(tmp_path, monkeypatch, mode, lines):
+    """plot3dgeom : 図を描いて表示し、計算せずに終わる"""
     import ofd
     import sol.solve
     (tmp_path / 'a.ofd').write_text(
         'OpenFDTD 4 2\nxmesh = 0 3 3\nymesh = 0 4 4\nzmesh = 0 5 5\ngeometry = 1 1 1 2 1 2 1 2\n'
-        'feed = Z 2 2 2.5 1 0 50\nfrequency1 = 1e6 1e6 0\nplot3dgeom = 1\nend\n')
+        'feed = Z 2 2 2.5 1 0 50\nfrequency1 = 1e6 1e6 0\nplot3dgeom = %d\nend\n' % mode)
     shown = []
     monkeypatch.setattr(plt, 'show', lambda: shown.append(len(axes()[0].lines)))
     monkeypatch.setattr(sol.solve, 'iteration', lambda *a: pytest.fail('solver is called'))
     with pytest.raises(SystemExit) as e:
         ofd.main(['ofd.py', '-n', '1', 'a.ofd'])
     assert not e.value.code
-    assert shown == [(4 + 5 + 6) + 12 + 1]      # 格子線、直方体の 12 辺、給電点
+    assert shown == [(4 + 5 + 6) + lines]
 
 
 def test_ofd_post_shows_figures(tmp_path, monkeypatch):

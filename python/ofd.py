@@ -125,10 +125,7 @@ def main(argv):
     # 物体形状を図形出力して終了する
     if io and (Parm['plot3dgeom'] == 1):
         sol.plot3d_geom.shape(Parm, Nx, Ny, Nz, Xn, Yn, Zn, iFeed, gline, mline)
-        sol.plot3d_geom.show()
-        if Parm['comm_size'] > 1:
-            MPI.COMM_WORLD.Abort(0)  # 他のプロセスは broadcast で待っている
-        sys.exit()
+        _show_and_exit(Parm)
 
     # (MPI) broadcast
     if Parm['comm_size'] > 1:
@@ -182,8 +179,12 @@ def main(argv):
 
     # Yee電界点を図形出力して終了する（時間がかかる）
     if io and (Parm['plot3dgeom'] == 2):
+        if Parm['comm_size'] > 1:  # 各プロセスは自分の領域の配列しか持たない
+            print('*** plot3dgeom = 2 needs a single process', file=sys.stderr, flush=True)
+            MPI.COMM_WORLD.Abort(1)
         sol.plot3d_geom.cell(Parm, Nx, Ny, Nz, Xn, Yn, Zn,
             iEx, iEy, iEz, Ni, Nj, Nk, N0)
+        _show_and_exit(Parm)
 
     # 経過表示 (2)
     if io:
@@ -268,6 +269,13 @@ def main(argv):
     # prompt
     if io and prompt:
         input()
+
+# (private) 図形を表示して、計算せずに終わる
+def _show_and_exit(Parm):
+    sol.plot3d_geom.show()
+    if Parm['comm_size'] > 1:
+        MPI.COMM_WORLD.Abort(0)  # 他のプロセスは通信で待っている
+    sys.exit()
 
 # (private) 入力データを読む。誤りがあれば終了コード 1 で終わる
 def _read(ofd_in, Parm):
