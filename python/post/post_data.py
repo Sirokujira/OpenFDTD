@@ -80,12 +80,10 @@ def read(fn):
     # ヘッダー処理
     d = header.strip().split()
     if (len(d) < 3) or (d[0] != 'OpenFDTD'):
-        print('*** Not OpenFDTD data : %s' % fn)
-        return
+        raise ValueError('*** Not OpenFDTD data : %s' % fn)
     version = (100 * int(d[1])) + int(d[2])
     if version < 400:
-        print('*** version of data is old : %s.%s < 4.0' % (d[1], d[2]))
-        return
+        raise ValueError('*** version of data is old : %s.%s < 4.0' % (d[1], d[2]))
 
     # データ本体
     iline = 1
@@ -156,7 +154,7 @@ def read(fn):
         # 遠方界面内(2D)
         elif key == 'plotfar1d':
             if len(p) > 1:
-                Post['f1ddir'].append(p[0])  # string
+                Post['f1ddir'].append(p[0].upper())  # string
                 Post['f1ddiv'].append(int(p[1]))
                 if len(p) > 2:
                     Post['f1dangle'].append(float(p[2]))
@@ -197,7 +195,7 @@ def read(fn):
         elif key == 'plotnear1d':
             if len(p) > 3:
                 Post['n1dcompo'].append(p[0])  # string : 'E'...
-                Post['n1ddir'].append(['X', 'Y', 'Z'].index(p[1]))
+                Post['n1ddir'].append(['X', 'Y', 'Z'].index(p[1].upper()))
                 Post['n1dpos'].append([float(p[2]), float(p[3])])
         elif key == 'near1ddb':
             Post['n1ddb'] = int(p[0])
@@ -213,7 +211,7 @@ def read(fn):
         elif key == 'plotnear2d':
             if len(p) > 2:
                 Post['n2dcompo'].append(p[0])  # string : 'E'...
-                Post['n2ddir'].append(['X', 'Y', 'Z'].index(p[1]))
+                Post['n2ddir'].append(['X', 'Y', 'Z'].index(p[1].upper()))
                 Post['n2dpos'].append(float(p[2]))
         elif key == 'near2ddim':
             if len(p) > 1:

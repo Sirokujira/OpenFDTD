@@ -72,6 +72,7 @@ def plot(Post, fPlanewave, Xn, Yn, Zn, Freq2, cEx, cEy, cEz, cHx, cHy, cHz, Ni, 
         if   idir == 0:
             # X面
             i = np.argmin(abs(Xn - pos))
+            pos = Xn[i]  # 実際に電磁界を求める節点の座標 (C版と同じ)
             j0 = 0  if zoom[0] == 0 else np.argmin(abs(Yn - zoom[1]))
             j1 = Ny if zoom[0] == 0 else np.argmin(abs(Yn - zoom[2]))
             k0 = 0  if zoom[0] == 0 else np.argmin(abs(Zn - zoom[3]))
@@ -84,6 +85,7 @@ def plot(Post, fPlanewave, Xn, Yn, Zn, Freq2, cEx, cEy, cEz, cHx, cHy, cHz, Ni, 
         elif idir == 1:
             # Y面
             j = np.argmin(abs(Yn - pos))
+            pos = Yn[j]
             k0 = 0  if zoom[0] == 0 else np.argmin(abs(Zn - zoom[1]))
             k1 = Nz if zoom[0] == 0 else np.argmin(abs(Zn - zoom[2]))
             i0 = 0  if zoom[0] == 0 else np.argmin(abs(Xn - zoom[3]))
@@ -96,6 +98,7 @@ def plot(Post, fPlanewave, Xn, Yn, Zn, Freq2, cEx, cEy, cEz, cHx, cHy, cHz, Ni, 
         elif idir == 2:
             # Z面
             k = np.argmin(abs(Zn - pos))
+            pos = Zn[k]
             i0 = 0  if zoom[0] == 0 else np.argmin(abs(Xn - zoom[1]))
             i1 = Nx if zoom[0] == 0 else np.argmin(abs(Xn - zoom[2]))
             j0 = 0  if zoom[0] == 0 else np.argmin(abs(Yn - zoom[3]))
@@ -192,8 +195,8 @@ def plot(Post, fPlanewave, Xn, Yn, Zn, Freq2, cEx, cEy, cEz, cHx, cHy, cHz, Ni, 
                 print('*** constant data : %s = %e\n' % (compo, fmin))
                 continue
 
-            # 下限=最小値
-            f = np.maximum(f, fmin)
+            # 下限=最小値 (振幅のみ。位相に掛けると負の位相が消える)
+            f[:, :, icmp[0]] = np.maximum(f[:, :, icmp[0]], fmin)
 
             # plot, m = 0/1 : amplitude/phase
             for m in range(len(icmp)):
@@ -237,7 +240,9 @@ def plot(Post, fPlanewave, Xn, Yn, Zn, Freq2, cEx, cEy, cEz, cHx, cHy, cHz, Ni, 
                 strmax = ', max = %.4g%s' % (dmax, strunit[0]) if m == 0 else ''
                 ax.set_title('%s\n%s = %g[m], f = %.3f%s%s' % \
                     (Post['title'], clabel, pos, freq * Post['fscale'], Post['funit'], strmax))
-    
+
+    fp.close()
+
 # (private) 物体形状を上書きする
 def _n2dobj(ax, idir, gline, xlim, ylim):
 
@@ -274,7 +279,7 @@ def _n2dobj(ax, idir, gline, xlim, ylim):
 # (private) near2d.log
 def _log_n2d(fp, iplane, freq, compo, idir, p0, x, y, fc):
     # header
-    fp.write('#%d : frequency[Hz] = %.3e\n' % (iplane + 1, freq))
+    fp.write('#%d : frequency[Hz] = %.5e\n' % (iplane + 1, freq))
     fp.write('  No.  No.     X[m]        Y[m]        Z[m]       ')
     if   compo.startswith('E'):
         fp.write('E[V/m]      Ex[V/m]   Ex[deg]    Ey[V/m]   Ey[deg]    Ez[V/m]   Ez[deg]\n')

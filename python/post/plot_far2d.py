@@ -40,6 +40,8 @@ def plot(Post, Freq2, Pin, fSurface, cSurface, gline):
     pfar = np.zeros((nth, nph, 7), 'f8')
 
     # 物体形状の大きさ
+    if gline.shape[0] == 0:
+        gline = np.zeros((1, 2, 3), 'f8')  # 物体が無い
     gxmin = np.min(gline[:, :, 0])
     gxmax = np.max(gline[:, :, 0])
     gymin = np.min(gline[:, :, 1])
@@ -49,7 +51,7 @@ def plot(Post, Freq2, Pin, fSurface, cSurface, gline):
     gx0 = (gxmin + gxmax) / 2
     gy0 = (gymin + gymax) / 2
     gz0 = (gzmin + gzmax) / 2
-    gfctr = Post['f2dobj'] / max(gxmax - gxmin, gymax - gymin, gzmax - gzmin)
+    gfctr = Post['f2dobj'] / max(gxmax - gxmin, gymax - gymin, gzmax - gzmin, 1e-20)
     #print(gxmin, gxmax, gymin, gymax, gzmin, gzmax, gx0, gy0, gz0, gfctr)
 
     # plot
@@ -140,6 +142,8 @@ def plot(Post, Freq2, Pin, fSurface, cSurface, gline):
             # アスペクト比=1
             ax.set_aspect('equal')
 
+    fp.close()
+
 # (private) statistics
 def _statistics(Post, nfeed, nth, nph, pfar):
     stat = ''
@@ -176,7 +180,7 @@ def _statistics(Post, nfeed, nth, nph, pfar):
 # (private) far2d.log
 def _log_f2d(fp, freq, nth, nph, th, ph, pfar):
     # header
-    fp.write('frequency[Hz] = %.3e\n' % freq)
+    fp.write('frequency[Hz] = %.5e\n' % freq)
     fp.write(' No. No. theta[deg] phi[deg]   E-abs[dB]  E-theta[dB]    E-phi[dB]  E-major[dB]  E-minor[dB]   E-RHCP[dB]   E-LHCP[dB] AxialRatio[dB]\n')
 
     # body

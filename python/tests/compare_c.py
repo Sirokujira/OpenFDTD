@@ -11,7 +11,8 @@ compare_c.py : 同じ .ofd を C 版と Python 版で解き、ofd.log の数値�
     (列ごとの最大値を基準に 0.2%。実測は 0.08% 以下で、差は単精度の丸め)
   - Python 版の -vector、mpiexec があれば 2 プロセス (x 分割と z 分割) が、Python 版の
     通常の実行と同じ表になること
-  - ofd_post.py が最後まで動くこと (図は画面に出さない)
+  - ofd_post.py の far0d / far1d / far2d / near1d / near2d.log が、C 版の ofd_post と同じこと
+    (図は画面に出さない。図の中身は test_post_plot.py)
   - 対応していない tpa / waveamp の入力が、エラーで止まること
 """
 
@@ -43,7 +44,34 @@ SAMPLES = [
 ]
 VECTOR = ['dipole', 'debye', 'vector_lossy_feed']
 MPI = ['dipole_couple', 'pbc', 'vector_lossy_feed']
-POST = ['dipole', 'dipole_couple', 'sphere', 'pec_plate']
+POST = ['dipole_couple', 'feed_mur', 'wave_pml', 'pec_plate']  # 給電、平面波、1 周波数、物体なし
+# 後処理で比べる入力 : 元の入力から plot の行を除き、これを足す
+POSTKEYS = '''plotiter = 1
+plotfeed = 1
+plotpoint = 1
+plotsmith = 1
+plotzin = 1
+plotyin = 1
+plotref = 1
+plotspara = 1
+plotcoupling = 1
+plotfar0d = 60 40 1
+plotfar1d = X 36
+plotfar1d = Y 24
+plotfar1d = Z 36
+plotfar1d = V 24 35
+plotfar1d = H 36 50
+far1dcomponent = 1 0 0
+plotfar2d = 12 24
+plotnear1d = E X 0.001 0.002
+plotnear1d = Hy Y 0.002 0.001
+plotnear1d = Ez Z 0.001 0.002
+plotnear2d = E X 0.001
+plotnear2d = Hx Y 0.001
+plotnear2d = H Z 0.001
+'''
+LOGS = ['far0d.log', 'far1d.log', 'far2d.log', 'near1d.log', 'near2d.log']
+
 REJECT = ['tpa_slab']
 
 NUM = re.compile(r'^[-+]?\d+(\.\d*)?(e[-+]?\d+)?$', re.I)
@@ -81,6 +109,60 @@ def compare(log1, log2):
     return worst
 
 
+def columns(log):
+    """ログを [見出し, {列名: 値の並び}] の並びにする"""
+    out = []
+    with open(log, encoding='utf-8', errors='replace') as fp:
+        for line in fp:
+            w = line.split()
+            if w and w[0] == 'No.':
+                names = [x for x in w if x != 'No.']
+                out.append((prev, {x: [] for x in names}))
+            elif w and out and all(NUM.match(x) for x in w):
+                for x, v in zip(names, w[len(w) - len(names):]):
+                    out[-1][1][x].append(float(v))
+            prev = ' '.join(w)
+    return out
+
+
+def by_position(c):
+    n = sorted(range(len(c['X[m]'])), key=lambda i: [round(c[x][i], 6) for x in ('X[m]', 'Y[m]', 'Z[m]')])
+    return {key: [v[i] for i in n] for key, v in c.items()}
+
+
+def compare_post(d1, d2, pbc):
+    """後処理のログを列名で比べる (Python 版の遠方界には位相の列が無い)。食い違いの説明を返す。
+    周期境界の面を、C 版の遠方界は含め Python 版は除くので、周期境界では近傍界だけを比べる"""
+    for name in LOGS[3:] if pbc else LOGS:
+        t1, t2 = columns(os.path.join(d1, name)), columns(os.path.join(d2, name))
+        if len(t1) != len(t2) or not t1:
+            return '%s : %d vs %d tables' % (name, len(t1), len(t2))
+        near = name.startswith('near')
+        peak = {q: max([0] + [v for _, c in t1 for v in c.get(q + u, [])]) for q, u in (('E', '[V/m]'), ('H', '[A/m]'))}
+        for (h1, c1), (h2, c2) in zip(t1, t2):
+            if near:    # 面の中の行の並び順は 2 つの版で違うので、座標の順にする
+                c1, c2 = by_position(c1), by_position(c2)
+            if h1 != h2:
+                return '%s : %s vs %s' % (name, h1, h2)
+            for key, v2 in c2.items():
+                v1 = c1.get(key, [])
+                if len(v1) != len(v2) or not v1:
+                    return '%s : %s %d vs %d rows' % (name, key, len(v1), len(v2))
+                for n, (a, b) in enumerate(zip(v1, v2)):
+                    if 'm]' in key and key[0] in 'EH':    # 近傍界の振幅
+                        ok = abs(a - b) <= TOL * peak[key[0]]
+                    elif near and 'deg' in key:           # 位相 : 振幅が小さい所は決まらない
+                        amp = c1[key.replace('deg', 'V/m' if 'E' in key else 'A/m')][n]
+                        ok = amp < 0.01 * peak[key[0]] or abs((a - b + 180) % 360 - 180) < 0.5
+                    elif 'dB' in key:                     # 小さい値は丸めで揺れる
+                        ok = max(a, b) < -60 or abs(a - b) < 0.02 or (key == 'AxialRatio[dB]' and min(a, b) > 40)
+                    else:                                 # 座標、角度
+                        ok = abs(a - b) <= 1e-6 + 1e-3 * abs(a)
+                    if not ok:
+                        return '%s : %s, %s, row %d : %g vs %g' % (name, h1, key, n, a, b)
+    return ''
+
+
 def run(cmd, d, sample):
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d)
@@ -109,10 +191,20 @@ def check(job, ofd, work):
         ret, end = run(py, os.path.join(base, 'py'), sample)
         return ret != 0 and not end, '%s : rejected' % sample
     elif kind == 'post':
-        d = os.path.join(base, 'py')
-        ret = subprocess.run([sys.executable, os.path.join(PYDIR, 'ofd_post.py'), 'in.ofd'], cwd=d,
-                             env=dict(os.environ, MPLBACKEND='Agg'), capture_output=True, text=True, timeout=300)
-        return ret.returncode == 0, '%s : ofd_post.py %s' % (sample, ret.stderr[-500:] if ret.returncode else '')
+        post_c = os.path.join(os.path.dirname(ofd), 'ofd_post')
+        for tag, cmd in (('c', [post_c]), ('py', [sys.executable, os.path.join(PYDIR, 'ofd_post.py')])):
+            d = os.path.join(base, tag)
+            with open(os.path.join(d, 'in.ofd'), encoding='utf-8') as fp:
+                text = [s for s in fp if not re.match(r'plot|far\dd|near\dd|end', s)]
+            with open(os.path.join(d, 'post.ofd'), 'w', encoding='utf-8') as fp:
+                fp.write(''.join(text) + POSTKEYS + 'end\n')
+            ret = subprocess.run(cmd + ['post.ofd'], cwd=d, env=dict(os.environ, MPLBACKEND='Agg'),
+                                 capture_output=True, text=True, timeout=300)
+            if ret.returncode:
+                return False, '%s : %s post failed %s' % (sample, tag, ret.stderr[-500:])
+        msg = compare_post(os.path.join(base, 'c'), os.path.join(base, 'py'),
+                           any(re.match(r'pbc\s*=.*1', s) for s in text))
+        return not msg, '%s : c vs py post logs %s' % (sample, msg)
     else:
         opt = ['-vector'] if kind == 'vector' else ['-p'] + kind.split()[1:]
         launcher = [] if kind == 'vector' else os.environ.get('MPIEXEC', 'mpiexec').split() + ['-n', '2']

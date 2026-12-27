@@ -44,7 +44,8 @@ def _fchar(itype, Post, Freq1, Freq2, Zin, Ref, Pin, Spara, Coupling, fSurface, 
 
     if nfreq < 2:
         print('*** single frequency.')
-        return
+        if (itype != 6) or (nfreq < 1):  # far0d.log は 1 周波数でも書く (C版と同じ)
+            return
     if (itype < 1) or (itype > 6):
         return
 
@@ -157,6 +158,9 @@ def _fchar(itype, Post, Freq1, Freq2, Zin, Ref, Pin, Spara, Coupling, fSurface, 
             label = ['']
             color = ['k']
 
+        if nfreq < 2:
+            continue
+
         # figure
         strfig = 'OpenFDTD - %s (%d/%d)' % (name[itype - 1], ipage + 1, npage)
         fig = plt.figure(strfig, figsize=(Post['w2d'][0], Post['w2d'][1]))
@@ -253,6 +257,9 @@ def _fchar(itype, Post, Freq1, Freq2, Zin, Ref, Pin, Spara, Coupling, fSurface, 
             for ipoint in range(npoint):
                 ax.text(x[-1], y[ipoint, -1], 'C%d%d' % (ipoint + 1, ifeed + 1), color=color[ipoint])
 
+    if itype == 6:
+        fp.close()
+
 # (private) smith chart
 def _smith(Post, Freq1, Zin):
 
@@ -347,4 +354,4 @@ def _log_f0d_2(fp, ifreq, freq, efar):
 
     fmt = '%4d%15.5e%13.4f%13.4f%13.4f%13.4f%13.4f%13.4f%13.4f%13.4f\n'
     fdb = 20 * np.log10(np.maximum(efar, EPS))
-    fp.write(fmt % (ifreq, freq, fdb[0], fdb[1], fdb[2], fdb[3], fdb[4], fdb[5], fdb[6], fdb[3] - fdb[4]))
+    fp.write(fmt % (ifreq + 1, freq, fdb[0], fdb[1], fdb[2], fdb[3], fdb[4], fdb[5], fdb[6], fdb[3] - fdb[4]))
