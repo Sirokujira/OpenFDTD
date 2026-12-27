@@ -36,6 +36,7 @@ sh data/sample/decomp_check.sh          "$PWD/bin/ofd_mpi" /tmp/decomp-check  # 
 sh tests/gpu_emu/build.sh /tmp/gpu-emu && sh data/sample/gpu_emu_check.sh /tmp/gpu-emu /tmp/gpu-emu-check
 # Python 版 (pip install -r python/requirements.txt pytest)
 (cd python && python -m pytest) && python python/tests/compare_c.py bin/ofd /tmp/compare-c  # C 版と結果が一致
+(cd python && python tests/gpu_emu_check.py /tmp/pygpu-emu)  # Python の GPU カーネル (GPU 不要。代用層で走らせて CPU 版と比べる)
 # メモリ安全 (全サンプル × ofd + ofd_post を ASan で。ビルド方法はスクリプト冒頭)
 sh data/sample/asan_check.sh <asan の ofd> <asan の ofd_post> /tmp/asan-check
 ```
@@ -196,7 +197,7 @@ OFD_LAUNCHER="mpirun --oversubscribe -n 2" OFD_ARGS="-p 1 1 2" \
 | `build-cpu` / `build-macos` / `build-windows` | `ofd`, `ofd_post` | dipole スモーク + TPA 解析解 (Linux/macOS は発熱密度、Linux は RCS も) |
 | `build-mpi` | `ofd_mpi`, `ofd_post` | dipole の 1/2 プロセス一致 + 分割不変性 + TPA 解析解・発熱密度 (2 プロセス) |
 | `build-cuda` | `ofd_cuda`, `ofd_cuda_mpi` | `-cpu` 実行で TPA 解析解 + 発熱密度 + 分割不変性、代用層で GPU カーネルを実行 (`gpu_emu_check.sh`) |
-| `test-python` | `ofd` (比較の相手) | Python 版の pytest と、C 版との結果の比較 (GPU 版 `python/sol_cuda/` は未実行) |
+| `test-python` | `ofd` (比較の相手) | Python 版の pytest と、C 版との結果の比較 (GPU 版 `python/sol_cuda/` は代用層で実行。実機は未確認) |
 
 ランナーに GPU は無いので CUDA 版の検証は `-cpu` (GPU を使わない実行モード) で行う。
 セル毎の演算は `__host__ __device__` の共通関数なので物理の正しさは判定できる。

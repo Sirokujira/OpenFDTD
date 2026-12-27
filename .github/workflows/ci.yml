@@ -584,7 +584,8 @@ jobs:
   # ------------------------------------------------------------------
   # Python 版 (python/)。C 版とは別に書かれた実装なので、同じ .ofd を両方で
   # 解いて比べると、片方だけの誤りが食い違いとして見つかる。
-  # GPU 版 (python/sol_cuda/) はランナーに GPU が無いので走らせていない。
+  # GPU 版 (python/sol_cuda/) は、ランナーに GPU が無いので numba.cuda の
+  # 代用層で走らせて CPU 版と比べる。
   # ------------------------------------------------------------------
   test-python:
     runs-on: ubuntu-latest
@@ -613,6 +614,11 @@ jobs:
         env:
           MPIEXEC: mpiexec --oversubscribe
         run: python python/tests/compare_c.py bin/ofd "$RUNNER_TEMP/compare-c"
+
+      - name: Validation test — GPU kernels on the emulation layer (no GPU)
+        env:
+          MPIEXEC: mpiexec --oversubscribe
+        run: python python/tests/gpu_emu_check.py "$RUNNER_TEMP/gpu-emu"
 
   # CUDA 版 (ofd_cuda) と CUDA+MPI 版 (ofd_cuda_mpi) のビルド検証。
   # ランナーに GPU は無いが、

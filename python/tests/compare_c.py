@@ -22,6 +22,8 @@ import shutil
 import subprocess
 import sys
 
+import gpu_emu_check
+
 PYDIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAMPLE = os.path.join(os.path.dirname(PYDIR), 'data', 'sample')
 
@@ -37,6 +39,7 @@ SAMPLES = [
     'msl',                # 誘電体基板と S パラメーター
     'vector_lossy_feed', 'vector_lossy_pw',   # 損失のある媒質
     'pec_plate',          # frequency1 の無い入力
+    'feed_mur', 'feed_pbc_double', 'wave_pml',  # 全機能を入れた入力 (gpu_emu_check.py の CASES)
 ]
 VECTOR = ['dipole', 'debye', 'vector_lossy_feed']
 MPI = ['dipole_couple', 'pbc', 'vector_lossy_feed']
@@ -81,7 +84,11 @@ def compare(log1, log2):
 def run(cmd, d, sample):
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d)
-    shutil.copy(os.path.join(SAMPLE, sample + '.ofd'), os.path.join(d, 'in.ofd'))
+    if sample in gpu_emu_check.CASES:
+        with open(os.path.join(d, 'in.ofd'), 'w', encoding='utf-8') as fp:
+            fp.write(gpu_emu_check.INPUT + gpu_emu_check.CASES[sample][0] + 'end\n')
+    else:
+        shutil.copy(os.path.join(SAMPLE, sample + '.ofd'), os.path.join(d, 'in.ofd'))
     with open(os.path.join(d, 'out.txt'), 'w') as fp:
         ret = subprocess.run(cmd + ['in.ofd'], cwd=d, stdout=fp, stderr=subprocess.STDOUT, timeout=300)
     log = os.path.join(d, 'ofd.log')

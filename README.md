@@ -641,11 +641,13 @@ python python/ofd_post.py model.ofd             # 同じディレクトリで作
 python python/tests/compare_c.py bin/ofd /tmp/compare-c   # C 版と結果を比べる
 ```
 
-- 給電・平面波・PML・周期境界・分散性媒質などの 15 サンプルで、C 版と 0.2% 以内で
+- 給電・平面波・PML・周期境界・分散性媒質などの 18 件の入力で、C 版と 0.2% 以内で
   一致することを CI で確かめています。
 - `tpa` / `waveamp` には対応していません。これらを含む入力はエラーで止まります
   (以前は無視して、TPA の無い計算を最後まで走らせていました)。
-- GPU 版 (`-gpu`) は CI で走らせていません。
+- GPU 版 (`-gpu`) は、CI では `numba.cuda` の代用層で全カーネルを走らせ、CPU 版と
+  一致することを確かめています (`python python/tests/gpu_emu_check.py <作業>`)。
+  実機の GPU ではまだ確認していません。
 
 ## CI / Release
 
