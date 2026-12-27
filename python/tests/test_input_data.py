@@ -11,6 +11,9 @@ C 版のテスト (tests/test_input.c) が固定している約束から取る�
     (以前は無視して、TPA の無い別の計算を最後まで走らせていた)
 """
 
+import glob
+import os
+
 import numpy as np
 import pytest
 
@@ -116,3 +119,21 @@ def test_material_geometry_load(tmp_path):
 def test_invalid_input_raises(tmp_path, lines):
     with pytest.raises(ValueError):
         parse(tmp_path, lines)
+
+
+DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data')
+
+
+def test_all_samples_are_readable():
+    """data/ の全 .ofd (benchmark を含む) を読む。tpa を使うものだけがエラーになる"""
+    files = sorted(glob.glob(os.path.join(DATA, '*', '*.ofd')))
+    assert len(files) > 30
+    for fn in files:
+        with open(fn, encoding='utf-8') as fp:
+            tpa = any(s.startswith(('tpa', 'waveamp')) for s in fp)
+        try:
+            Nx, Ny, Nz = input_data.read(fn, input_data.const())[:3]
+        except ValueError:
+            assert tpa, fn
+        else:
+            assert not tpa and min(Nx, Ny, Nz) > 0, fn
