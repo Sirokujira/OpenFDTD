@@ -4,13 +4,14 @@ OpenFDTD (Python)
 ost_post.py : post
 """
 
+import sys
 import matplotlib.pyplot as plt
 import post.load_bin, post.post_data
 import post.plot_iter, post.plot_fchar
 import post.plot_far1d, post.plot_far2d
 import post.plot_near1d, post.plot_near2d
 
-def main():
+def main(argv):
 
     # [0-1] 計算結果をloadする
     fn_out = 'ofd.npz'
@@ -25,7 +26,8 @@ def main():
         = post.load_bin.load(fn_out)
 
     # [0-2] ポスト処理制御データを読み込む
-    fn_in = 'python.ofd'
+    # 引数があればそのファイル (ソルバーに渡したものと同じ .ofd)
+    fn_in = argv[1] if len(argv) > 1 else 'python.ofd'
     Post = post.post_data.read(fn_in)
 
     # [0-3] 計算データの一部をポスト処理データにコピーする
@@ -70,4 +72,4 @@ def main():
 
 # enyry point
 if __name__ == "__main__":
-    main()
+    main(sys.argv)

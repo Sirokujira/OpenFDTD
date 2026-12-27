@@ -116,7 +116,7 @@ def main(argv):
         (Nx, Ny, Nz, Xn, Yn, Zn,
         iMaterial, fMaterial, iGeometry, fGeometry, iFeed, fFeed,
         iPoint, fPoint, iInductor, fInductor, Freq1, Freq2) \
-        = sol.input_data.read(ofd_in, Parm)
+        = _read(ofd_in, Parm)
 
     # 物体形状の線分を作成する (図形出力用)
     if io:
@@ -150,7 +150,7 @@ def main(argv):
     # 平面波入射データ
     fPlanewave = np.zeros(15, 'f8')
     if Parm['source'] == 1:
-        sol.input_setup.planewave(Parm, Xn, Yn, Zn, Freq2, fPlanewave)
+        sol.input_setup.planewave(Parm, Xn, Yn, Zn, (Freq2 if len(Freq2) > 0 else Freq1), fPlanewave)
 
     # 電磁界配列計算用の係数
     iMin, iMax, jMin, jMax, kMin, kMax, Ni, Nj, Nk, N0, NN, Ipx, Ipy, Ipz \
@@ -265,6 +265,16 @@ def main(argv):
     if io and prompt:
         input()
 
+# (private) 入力データを読む。誤りがあれば終了コード 1 で終わる
+def _read(ofd_in, Parm):
+    try:
+        return sol.input_data.read(ofd_in, Parm)
+    except (ValueError, OSError) as e:
+        print(e, file=sys.stderr, flush=True)
+        if Parm['comm_size'] > 1:
+            MPI.COMM_WORLD.Abort(1)  # 他のプロセスは broadcast で待っている
+        sys.exit(1)
+
 # (private) 引数処理
 def _args(argv, version):
 
@@ -290,8 +300,6 @@ def _args(argv, version):
             thread = int(argv[i + 1])
             i += 2
         elif arg == '-p':
-            Npx = int(argv[i + 1])
-            Npy = int(argv[i + 2])
             Npx = int(argv[i + 1])
             Npy = int(argv[i + 2])
             Npz = int(argv[i + 3])

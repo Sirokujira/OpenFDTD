@@ -5,6 +5,12 @@ input_data.py
 import math
 import numpy as np
 
+# 計算の内容を変えるが、Python版が対応していないキー(無視すると違う計算になる)
+_UNSUPPORTED = ('tpa', 'waveamp')
+
+# 物体形状の番号 (sol/ingeometry.c と同じ14種類)
+_SHAPES = (1, 2, 11, 12, 13, 31, 32, 33, 41, 42, 43, 51, 52, 53)
+
 # 定数
 def const():
     Parm = {}
@@ -17,11 +23,11 @@ def const():
 
     return Parm
 
-# データ入力
+# データ入力 (入力データに誤りがあれば ValueError)
 def read(fn, Parm):
 
     # error code
-    #ierr = 0
+    ierr = 0
     errmsg = "*** invalid %s data : line %d"
 
     # パラメーター追加
@@ -52,12 +58,10 @@ def read(fn, Parm):
     # ヘッダー処理
     d = header.strip().split()
     if (len(d) < 3) or (d[0] != 'OpenFDTD'):
-        print('*** Not OpenFDTD data : %s' % fn)
-        return
+        raise ValueError('*** Not OpenFDTD data : %s' % fn)
     version = (100 * int(d[1])) + int(d[2])
     if version < 400:
-        print('*** version of data is old : %s.%s < 4.0' % (d[1], d[2]))
-        return
+        raise ValueError('*** version of data is old : %s.%s < 4.0' % (d[1], d[2]))
 
     # 配列の大きさを調べる
     nmaterial = 2
@@ -122,7 +126,9 @@ def read(fn, Parm):
         d = tline.strip().split()  #;print(d)
         
         # check
-        if d[0].startswith('#'):  # コメント行は飛ばす
+        if len(d) == 0:  # 空行は飛ばす
+            continue
+        elif d[0].startswith('#'):  # コメント行は飛ばす
             continue
         elif (d[0] == 'end'):  # end行で終了
             break
@@ -136,6 +142,12 @@ def read(fn, Parm):
 
         # データ配列=3番目以降
         p = d[2:]  #;print(p)
+
+        # 対応していないキー
+        if key in _UNSUPPORTED:
+            print("*** %s is not supported in Python version : line %d" % (key, iline))
+            ierr = 1
+            continue
 
         # キーワードによる場合分け
         if key == "title":
@@ -164,34 +176,41 @@ def read(fn, Parm):
                 nmaterial += 1
             else:
                 print(errmsg % (key, iline))
+                ierr = 1
         elif key == 'geometry':
             if (len(p) > 7):
                 if len(p) == 8:
                     p += [0] * 2  # 座標データが6個のときは2個ダミーを加える
                 iGeometry[ngeometry, :] = [int(p[0]), int(p[1])]
+                if int(p[1]) not in _SHAPES:
+                    print("*** invalid geometry shape %s : line %d" % (p[1], iline))
+                    ierr = 1
                 fGeometry[ngeometry, :] = [float(pos) for pos in p[2:10]]
                 ngeometry += 1
             else:
                 print(errmsg % (key, iline))
+                ierr = 1
         elif key== "feed":
             if len(p) > 6:
                 Parm['source'] = 0
-                iFeed[nfeed, 0] = ['X', 'Y', 'Z'].index(p[0])
+                iFeed[nfeed, 0] = ['X', 'Y', 'Z'].index(p[0].upper())
                 fFeed[nfeed, 0:3] = [float(p[1]), float(p[2]), float(p[3])]
                 fFeed[nfeed, 3:5] = [float(p[4]), float(p[5])]
                 fFeed[nfeed, 5] = float(p[6])
                 nfeed += 1
             else:
                 print(errmsg % (key, iline))
+                ierr = 1
         elif key == "planewave":
             if len(p) > 2:
                 Parm['source'] = 1
                 Parm['planewave'][0:3] = [float(p[0]), float(p[1]), int(p[2])]
             else:
                 print(errmsg % (key, iline))
+                ierr = 1
         elif key == "point":
             if len(p) > 3:
-                iPoint[npoint, 0] = ['X', 'Y', 'Z'].index(p[0])
+                iPoint[npoint, 0] = ['X', 'Y', 'Z'].index(p[0].upper())
                 fPoint[npoint, 0:3] = [float(p[1]), float(p[2]), float(p[3])]
                 if (npoint == 0) and (len(p) > 4):
                     # ポート1の伝搬方向=0...5)
@@ -199,10 +218,11 @@ def read(fn, Parm):
                 npoint += 1
             else:
                 print(errmsg % (key, iline))
+                ierr = 1
         elif key == "load":
             #print(p)
             if len(p) > 5:
-                idir = ['X', 'Y', 'Z'].index(p[0])  # 0/1/2
+                idir = ['X', 'Y', 'Z'].index(p[0].upper())  # 0/1/2
                 pos = [float(p[1]), float(p[2]), float(p[3])]  # (X,Y,Z)
                 RCL = p[4]  # 'R'/'C'/'L'
                 zload = float(p[5])
@@ -223,6 +243,7 @@ def read(fn, Parm):
                     ninductor += 1
             else:
                 print(errmsg % (key, iline))
+                ierr = 1
         elif key == "rfeed":
             Parm['rfeed'] = float(p[0])
         elif key == "abc":
@@ -232,11 +253,13 @@ def read(fn, Parm):
                 Parm['abc'] = [1, int(p[1]), float(p[2]), float(p[3])]
             else:
                 print(errmsg % (key, iline))
+                ierr = 1
         elif key == "pbc":
             if len(p) > 2:
                 Parm['pbc'] = [int(p[0]), int(p[1]), int(p[2])]
             else:
                 print(errmsg % (key, iline))
+                ierr = 1
         elif key == "frequency1":
             if len(p) > 2:
                 [f0, f1, fdiv] = [float(p[0]), float(p[1]), int(p[2])]
@@ -247,6 +270,7 @@ def read(fn, Parm):
                         Freq1[i] = f0 + (i * df)
             else:
                 print(errmsg % (key, iline))
+                ierr = 1
         elif key == "frequency2":
             if len(p) > 2:
                 [f0, f1, fdiv] = [float(p[0]), float(p[1]), int(p[2])]
@@ -257,14 +281,16 @@ def read(fn, Parm):
                         Freq2[i] = f0 + (i * df)
             else:
                 print(errmsg % (key, iline))
+                ierr = 1
         elif key == "solver":
             if len(p) > 2:
                 Parm['solver'] = [int(p[0]), int(p[1]), float(p[2])]
-                # 最大反復回数は出力間隔の整数倍
-                if (Parm['solver'][0] % Parm['solver'][1]) != 0:
-                    Parm['solver'][0] = (Parm['solver'][0] // Parm['solver'][1]) * Parm['solver'][1]
+                # 最大反復回数は出力間隔の整数倍に切り上げる (C版と同じ)
+                if (Parm['solver'][1] > 0) and (Parm['solver'][0] % Parm['solver'][1]) != 0:
+                    Parm['solver'][0] = (Parm['solver'][0] // Parm['solver'][1] + 1) * Parm['solver'][1]
             else:
                 print(errmsg % (key, iline))
+                ierr = 1
         elif key == "timestep":
             Parm['dt'] = float(p[0])
         elif key == "pulsewidth":
@@ -277,34 +303,34 @@ def read(fn, Parm):
     # Xメッシュ
     if (Xn is None) or (len(Xn) < 2):
         print("*** no xmesh data")
-        #ierr = 1
+        ierr = 1
     else:
         for i in range(len(Xn) - 1):
             if Xn[i] >= Xn[i + 1]:
                 print("*** invalid xmesh data")
-                #ierr = 1
+                ierr = 1
                 break
 
     # Yメッシュ
     if (Yn is None) or (len(Yn) < 2):
         print("*** no ymesh data")
-        #ierr = 1
+        ierr = 1
     else :
         for j in range(len(Yn) - 1):
             if Yn[j] >= Yn[j + 1]:
                 print("*** invalid ymesh data")
-                #ierr = 1
+                ierr = 1
                 break
 
     # Zメッシュ
     if (Zn is None) or (len(Zn) < 2):
         print("*** no zmesh data")
-        #ierr = 1
+        ierr = 1
     else:
         for k in range(len(Zn) - 1):
             if Zn[k] >= Zn[k + 1]:
                 print("*** invalid zmesh data")
-                #ierr = 1
+                ierr = 1
                 break
 
     # 物体形状の物性値番号のチェック
@@ -312,28 +338,33 @@ def read(fn, Parm):
         m = iGeometry[n, 0]
         if m >= len(iMaterial):
             print("*** too large material id = %d: geometry #%d" % (m , n + 1))
-            #ierr = 1
+            ierr = 1
 
     # 給電点と平面波入射はどちらか一方のみ
     if (nfeed == 0) and (Parm['source'] == 0):
         print("*** no source")
-        #ierr = 1
+        ierr = 1
     if (nfeed >  0) and (Parm['source'] == 1):
         print("*** feed and planewave")
-        #ierr = 1
+        ierr = 1
 
     # 収束判定条件
     if (Parm['solver'][0] <= 0) or (Parm['solver'][1] <= 0):
         print("*** invalid solver data")
-        #ierr = 1
+        ierr = 1
 
-    # 周波数
+    # 周波数 : どちらも省略できる(その周波数の出力がないだけ。C版と同じ)
     if Freq1 is None:
-        print("*** no frequency1 data")
-        #ierr = 1
+        Freq1 = np.empty(0, 'f8')
     if Freq2 is None:
-        print("*** no frequency2 data")
-        #ierr = 1
+        Freq2 = np.empty(0, 'f8')
+    # 平面波のパルス幅と基準点は周波数から決める
+    if (Parm['source'] == 1) and (len(Freq1) == 0) and (len(Freq2) == 0):
+        print("*** planewave requires frequency1 or frequency2")
+        ierr = 1
+
+    if ierr:
+        raise ValueError('*** invalid input data : %s' % fn)
 
     # warnings
 
@@ -367,7 +398,7 @@ def _makemesh(p):
     # error check
     if len(p) < 3:  # データ数は最低3個
         print('*** number of mesh data < 3')
-        return None
+        return 0, None
     if (len(p) % 2 == 1) and (float(p[0]) > float(p[-1])):
         p = p[::-1]  # 座標が降順なら昇順に変換する
 
@@ -387,14 +418,14 @@ def _makemesh(p):
             if int(d) <= 0:
                 # 区間分割数は正
                 print('*** division of mesh <= 0')
-                return None
+                return 0, None
             div = np.append(div, int(d))
 
     # error check
     if (len(pos) < 2) or (len(div) < 1):
         # 区間座標は最低2個、区間分割数は最低1個必要
         print('*** no valid mesh data')
-        return None
+        return 0, None
 
     # 節点データ作成
     node = np.array(pos[0], float)  # 最初

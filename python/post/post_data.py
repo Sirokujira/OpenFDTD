@@ -97,7 +97,9 @@ def read(fn):
         d = tline.strip().split()  #;print(d)
         
         # check
-        if d[0].startswith('#'):  # コメント行は飛ばす
+        if len(d) == 0:  # 空行は飛ばす
+            continue
+        elif d[0].startswith('#'):  # コメント行は飛ばす
             continue
         elif (d[0] == 'end'):  # end行で終了
             break
@@ -221,11 +223,12 @@ def read(fn):
         elif key == 'near2ddb':
             Post['n2ddb'] = int(p[0])
         elif key == 'near2dscale':
-            if len(p) > 2:
+            if len(p) > 1:
                 Post['n2dscale'][0] = 1
                 Post['n2dscale'][1] = min(float(p[0]), float(p[1]))
                 Post['n2dscale'][2] = max(float(p[0]), float(p[1]))
-                Post['n2dscale'][3] = int(p[2])
+                if len(p) > 2:  # 分割数は省略できる (C版の書式は min max の 2 つ)
+                    Post['n2dscale'][3] = int(p[2])
         elif key == 'near2dcontour':
             Post['n2dcontour'] = int(p[0])
         elif key == 'near2dobj':
@@ -247,7 +250,8 @@ def setup(Post, Freq1, Freq2):
     #print(Freq1, Freq2)
 
     # 周波数のバンド
-    freq0 = (Freq1[0] + Freq1[-1] + Freq2[0] + Freq2[-1]) / 4
+    freqs = [f for freq in (Freq1, Freq2) if len(freq) > 0 for f in (freq[0], freq[-1])]
+    freq0 = sum(freqs) / len(freqs) if len(freqs) > 0 else 0
     if   freq0 > 1e12:
         fscale = 1e-12
         funit = '[THz]'

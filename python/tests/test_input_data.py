@@ -1,0 +1,118 @@
+# -*- coding: utf-8 -*-
+"""
+sol/input_data.py : 入力データの解釈
+
+C 版の input_data() (sol/input_data.c) と同じ約束を確かめる。期待値は書いた .ofd の値と、
+C 版のテスト (tests/test_input.c) が固定している約束から取る。
+  - 空行・コメント・CRLF・小文字の方向を受け付ける (空行では以前 IndexError)
+  - frequency1 / frequency2 は省略できる (以前は None のまま進んで TypeError)
+  - 最大反復回数は nout の倍数に切り上げる (以前は切り捨て)
+  - 対応していない tpa / waveamp と入力の誤りは ValueError
+    (以前は無視して、TPA の無い別の計算を最後まで走らせていた)
+"""
+
+import numpy as np
+import pytest
+
+import sol.input_data as input_data
+
+BASE = [
+    'OpenFDTD 4 2',
+    'title = base case',
+    'xmesh = -0.05 10 -0.0125 6 0.0125',
+    'ymesh = -0.04 8 0.04',
+    'zmesh = 0 5 0.02',
+    'feed = Z 0 0 0.01 1.5 2e-10 75',
+    'frequency1 = 2e9 3e9 10',
+    'frequency2 = 2.5e9 2.5e9 0',
+    'solver = 100 10 1e-3',
+]
+
+NAMES = ('Nx', 'Ny', 'Nz', 'Xn', 'Yn', 'Zn', 'iMaterial', 'fMaterial', 'iGeometry', 'fGeometry',
+         'iFeed', 'fFeed', 'iPoint', 'fPoint', 'iInductor', 'fInductor', 'Freq1', 'Freq2')
+
+
+def parse(tmp_path, lines, eol='\n'):
+    fn = tmp_path / 'a.ofd'
+    fn.write_bytes((eol.join(lines + ['end']) + eol).encode('utf-8'))
+    Parm = input_data.const()
+    return Parm, dict(zip(NAMES, input_data.read(str(fn), Parm)))
+
+
+def without(key):
+    return [s for s in BASE if not s.startswith(key)]
+
+
+def test_base(tmp_path):
+    Parm, d = parse(tmp_path, BASE)
+    assert Parm['title'] == 'base case'
+    assert (d['Nx'], d['Ny'], d['Nz']) == (16, 8, 5)
+    assert np.allclose(d['Xn'][[0, 10, 16]], [-0.05, -0.0125, 0.0125], atol=1e-15)
+    assert d['iFeed'][0, 0] == 2
+    assert np.allclose(d['fFeed'][0, :6], [0, 0, 0.01, 1.5, 2e-10, 75])
+    assert np.allclose(d['Freq1'], np.linspace(2e9, 3e9, 11))
+    assert list(d['Freq2']) == [2.5e9]
+    assert Parm['solver'] == [100, 10, 1e-3]
+
+
+@pytest.mark.parametrize('eol', ['\n', '\r\n'])
+def test_blank_and_comment_lines(tmp_path, eol):
+    lines = [BASE[0], ''] + BASE[1:3] + ['   ', '# xmesh = 0 1 1'] + BASE[3:]
+    _, d = parse(tmp_path, lines, eol)
+    assert (d['Nx'], d['Ny'], d['Nz']) == (16, 8, 5)
+
+
+def test_lower_case_direction(tmp_path):
+    _, d = parse(tmp_path, without('feed') + ['feed = y 0 0 0.01 1 0 50', 'point = x 0 0 0.01 +Y'])
+    assert d['iFeed'][0, 0] == 1
+    assert d['iPoint'][0, 0] == 0
+
+
+@pytest.mark.parametrize('key, name', [('frequency1', 'Freq1'), ('frequency2', 'Freq2')])
+def test_frequency_is_optional(tmp_path, key, name):
+    _, d = parse(tmp_path, without(key))
+    assert len(d[name]) == 0
+
+
+@pytest.mark.parametrize('solver, maxiter', [('95 10', 100), ('100 10', 100), ('5 50', 50)])
+def test_maxiter_is_rounded_up(tmp_path, solver, maxiter):
+    Parm, _ = parse(tmp_path, without('solver') + ['solver = %s 1e-3' % solver])
+    assert Parm['solver'][0] == maxiter
+
+
+def test_material_geometry_load(tmp_path):
+    _, d = parse(tmp_path, BASE + [
+        'material = 1 2.5 0.01 1.5 0.02',
+        'material = 2 5.5 1.1 2.2 3.3',
+        'geometry = 2 1 0 1 2 3 4 5',
+        'geometry = 3 53 0 1 2 3 4 5 6 7',
+        'load = X 0 0 0.01 R 50',
+        'load = Z 0 0 0.01 L 1e-9'])
+    assert list(d['iMaterial'][2:4]) == [1, 2]
+    assert np.allclose(d['fMaterial'][2, :4], [2.5, 0.01, 1.5, 0.02])
+    assert np.allclose(d['fMaterial'][3, 4:8], [5.5, 1.1, 2.2, 3.3])
+    assert d['iGeometry'][:2].tolist() == [[2, 1], [3, 53]]
+    assert np.allclose(d['fGeometry'][0, :6], range(6))
+    assert np.allclose(d['fGeometry'][1], range(8))
+    # R は等価な物体、L はインダクターになる
+    assert d['iGeometry'][2].tolist() == [4, 90]
+    assert len(d['iInductor']) == 1
+
+
+@pytest.mark.parametrize('lines', [
+    BASE + ['tpa = 1 424'],
+    BASE + ['waveamp = 1e8'],
+    BASE + ['geometry = 1 61 0 1 0 1 0 1'],
+    BASE + ['geometry = 9 1 0 1 0 1 0 1'],
+    BASE + ['planewave = 90 0 1'],
+    without('feed'),
+    without('xmesh'),
+    without('xmesh') + ['xmesh = 0 0 1'],
+    without('solver') + ['solver = 100 0 1e-3'],
+    [s for s in BASE if not s.startswith(('feed', 'frequency'))] + ['planewave = 90 0 1'],
+    ['OpenTHFD 4 2'] + BASE[1:],
+    ['OpenFDTD 3 0'] + BASE[1:],
+])
+def test_invalid_input_raises(tmp_path, lines):
+    with pytest.raises(ValueError):
+        parse(tmp_path, lines)
