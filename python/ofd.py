@@ -125,6 +125,10 @@ def main(argv):
     # 物体形状を図形出力して終了する
     if io and (Parm['plot3dgeom'] == 1):
         sol.plot3d_geom.shape(Parm, Nx, Ny, Nz, Xn, Yn, Zn, iFeed, gline, mline)
+        sol.plot3d_geom.show()
+        if Parm['comm_size'] > 1:
+            MPI.COMM_WORLD.Abort(0)  # 他のプロセスは broadcast で待っている
+        sys.exit()
 
     # (MPI) broadcast
     if Parm['comm_size'] > 1:

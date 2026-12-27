@@ -32,11 +32,11 @@ sh data/sample/pec_plate_check.sh        bin/ofd /tmp/pec-check      # 平面波
 sh data/sample/hdf5_post_check.sh        bin/ofd /tmp/h5post-check   # ofd_post -h5 が ofd.out と同じ出力
 sh data/sample/thread_check.sh          "$PWD/bin/ofd" /tmp/thread-check  # -n 1 と -n 4 でログが一致 (OpenMP の競合)
 sh data/sample/decomp_check.sh          "$PWD/bin/ofd_mpi" /tmp/decomp-check  # MPI の分割 (x/y/z/2x2x2) で 1 プロセスと一致
-# GPU カーネル (CUDA も GPU も不要。.cu を代用層で C++ としてビルドし、HDM 相当で走らせて -cpu と比べる)
-sh tests/gpu_emu/build.sh /tmp/gpu-emu && sh data/sample/gpu_emu_check.sh /tmp/gpu-emu /tmp/gpu-emu-check
 # Python 版 (pip install -r python/requirements.txt pytest)
 (cd python && python -m pytest) && python python/tests/compare_c.py bin/ofd /tmp/compare-c  # C 版と結果が一致
 (cd python && python tests/gpu_emu_check.py /tmp/pygpu-emu)  # Python の GPU カーネル (GPU 不要。代用層で走らせて CPU 版と比べる)
+# GPU カーネル (CUDA も GPU も不要。.cu を代用層で C++ としてビルドし、HDM 相当で走らせて -cpu と比べる)
+sh tests/gpu_emu/build.sh /tmp/gpu-emu && sh data/sample/gpu_emu_check.sh /tmp/gpu-emu /tmp/gpu-emu-check
 # メモリ安全 (全サンプル × ofd + ofd_post を ASan で。ビルド方法はスクリプト冒頭)
 sh data/sample/asan_check.sh <asan の ofd> <asan の ofd_post> /tmp/asan-check
 ```
@@ -48,12 +48,12 @@ sh data/sample/asan_check.sh <asan の ofd> <asan の ofd_post> /tmp/asan-check
 
 | パス | 役割 |
 |---|---|
+| `python/` | Python 版 (numba)。C 版と別に書かれた実装。CI が同じ .ofd の結果を C 版と比べる。`tpa` / `waveamp` は非対応 (エラー) |
 | `sol/` | CPU (OpenMP) 実装。入力パース・setup・FDTD 更新・出力 |
 | `mpi/` | MPI 版の差分 (`comm*.c`, `setup_mpi.c`, `solve.c`)。他は `sol/` を共用 |
 | `cuda/`, `cuda_mpi/` | GPU カーネル (`.cu`)。`sol/` の一部と同名で対になる |
 | `post/` | 後処理 `ofd_post` (遠方界・近傍界・作図) |
 | `src/` | 各実装の `main` |
-| `python/` | Python 版 (numba)。C 版と別に書かれた実装。CI が同じ .ofd の結果を C 版と比べる。`tpa` / `waveamp` は非対応 (エラー) |
 | `include/` | 共通ヘッダ (`ofd.h`, `complex.h`, `ofd_prototype.h` 等) |
 | `data/sample/` | サンプル .ofd と検証スクリプト |
 

@@ -51,6 +51,21 @@ rfeed = 10
 '''
 WAVE = 'planewave = 60 30 1\n'
 PML = 'abc = 1 4 2 1e-5\n'
+# C 版との比較 (compare_c.py) だけで使う入力 : H 偏波、C / R の負荷の各方向、薄い円柱、dt と Tw の指定
+MISC = '''planewave = 70 200 2
+geometry = 1 11 -0.022 -0.022 -0.02 0.02 -0.02 0.02
+geometry = 1 12 -0.02 0.02 0.021 0.021 -0.02 0.02
+geometry = 3 13 -0.02 0.02 -0.02 0.02 0.031 0.031
+geometry = 1 2 0.02 0.02 0.001 0.02 -0.02 0.03
+load = X 0.001 0 0.018 C 1e-12
+load = Y 0 0.013 0.018 C 2e-12
+load = Z 0.001 0 0.022 C 1e-13
+load = X 0.014 0.011 0 R 100
+load = Y -0.022 -0.013 0 R 20
+abc = 1 5 3 1e-6
+timestep = 5e-12
+pulsewidth = 3e-10
+'''
 
 # 名前 : (入力, ofd.py の引数, プロセス数, 代用層の引数)
 CASES = {

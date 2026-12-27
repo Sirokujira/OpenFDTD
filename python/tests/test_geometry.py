@@ -72,6 +72,20 @@ def test_inside(clib, shape, flat):
     assert count > 0
 
 
+@pytest.mark.parametrize('shape, g', [
+    (51, [-1, 1, 0, 0, 1, 1, 0, 0]), (52, [-1, 1, 0, 0, 1, 1, 0, 0]), (53, [-1, 1, 0, 0, 1, 1, 0, 0]),
+    (41, [-1, 1, 0, 0, 1, 1, 0, 0]), (2, [0, 0, -1, 1, -1, 1, 0, 0]), (11, [-1, 1, 0, 0, -1, 1, 0, 0])])
+def test_inside_zero_size(clib, shape, g):
+    # 先の尖った円錐の先端など、断面の大きさが 0 になる点 (以前は ZeroDivisionError)
+    g = np.array(g, 'f8')
+    axis = np.linspace(-1, 1, 5)
+    for x in axis:
+        for y in axis:
+            for z in axis:
+                c = bool(clib.ingeometry(x, y, z, shape, g.ctypes.data, EPS))
+                assert bool(geometry.inside(x, y, z, shape, g, EPS)) == c
+
+
 @pytest.mark.parametrize('shape', input_data._SHAPES)
 def test_lines(clib, shape):
     rng = np.random.default_rng(100 + shape)

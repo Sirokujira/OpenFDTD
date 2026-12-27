@@ -40,11 +40,11 @@ SAMPLES = [
     'msl',                # 誘電体基板と S パラメーター
     'vector_lossy_feed', 'vector_lossy_pw',   # 損失のある媒質
     'pec_plate',          # frequency1 の無い入力
-    'feed_mur', 'feed_pbc_double', 'wave_pml',  # 全機能を入れた入力 (gpu_emu_check.py の CASES)
+    'feed_mur', 'feed_pbc_double', 'wave_pml', 'misc',  # 全機能を入れた入力 (gpu_emu_check.py の CASES)
 ]
 VECTOR = ['dipole', 'debye', 'vector_lossy_feed']
 MPI = ['dipole_couple', 'pbc', 'vector_lossy_feed']
-POST = ['dipole_couple', 'feed_mur', 'wave_pml', 'pec_plate']  # 給電、平面波、1 周波数、物体なし
+POST = ['dipole_couple', 'feed_mur', 'wave_pml', 'misc', 'pec_plate']  # 給電、平面波、1 周波数、物体なし
 # 後処理で比べる入力 : 元の入力から plot の行を除き、これを足す
 POSTKEYS = '''plotiter = 1
 plotfeed = 1
@@ -70,6 +70,12 @@ plotnear2d = E X 0.001
 plotnear2d = Hx Y 0.001
 plotnear2d = H Z 0.001
 '''
+# 入力ごとに足す、数値が変わる指定
+POSTOPTS = {
+    'dipole_couple': 'matchingloss = 1\nfar1dstyle = 1\nfar1dnorm = 1\nfar1dscale = -40 0 4\nfar1dcomponent = 1 1 1\n',
+    'misc': 'near1dnoinc = 1\nnear2dnoinc = 1\nnear2dzoom = -0.021 0.021 -0.03 0.011\nnear1ddb = 1\nnear2ddb = 1\n'
+            'near1dscale = -60 0 6\nnear2dscale = -60 0\nnear2dcontour = 1\nfar1ddb = 0\nfar2ddb = 0\n',
+}
 LOGS = ['far0d.log', 'far1d.log', 'far2d.log', 'near1d.log', 'near2d.log']
 
 REJECT = ['tpa_slab']
@@ -140,6 +146,7 @@ def compare_post(d1, d2, pbc):
         near = name.startswith('near')
         peak = {q: max([0] + [v for _, c in t1 for v in c.get(q + u, [])]) for q, u in (('E', '[V/m]'), ('H', '[A/m]'))}
         for (h1, c1), (h2, c2) in zip(t1, t2):
+            far = max(c1.get('E-abs[dB]', [0]))
             if near:    # 面の中の行の並び順は 2 つの版で違うので、座標の順にする
                 c1, c2 = by_position(c1), by_position(c2)
             if h1 != h2:
@@ -154,8 +161,10 @@ def compare_post(d1, d2, pbc):
                     elif near and 'deg' in key:           # 位相 : 振幅が小さい所は決まらない
                         amp = c1[key.replace('deg', 'V/m' if 'E' in key else 'A/m')][n]
                         ok = amp < 0.01 * peak[key[0]] or abs((a - b + 180) % 360 - 180) < 0.5
-                    elif 'dB' in key:                     # 小さい値は丸めで揺れる
-                        ok = max(a, b) < -60 or abs(a - b) < 0.02 or (key == 'AxialRatio[dB]' and min(a, b) > 40)
+                    elif 'dB' in key:                     # 最大値に比べて小さい値は丸めで揺れる
+                        small = c1['E-minor[dB]'][n] < far - 40 if 'Axial' in key else \
+                            abs(10**(a / 20) - 10**(b / 20)) < 1e-3 * 10**(far / 20)
+                        ok = abs(a - b) < 0.02 or small
                     else:                                 # 座標、角度
                         ok = abs(a - b) <= 1e-6 + 1e-3 * abs(a)
                     if not ok:
@@ -166,7 +175,10 @@ def compare_post(d1, d2, pbc):
 def run(cmd, d, sample):
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d)
-    if sample in gpu_emu_check.CASES:
+    if sample == 'misc':
+        with open(os.path.join(d, 'in.ofd'), 'w', encoding='utf-8') as fp:
+            fp.write(gpu_emu_check.INPUT + gpu_emu_check.MISC + 'end\n')
+    elif sample in gpu_emu_check.CASES:
         with open(os.path.join(d, 'in.ofd'), 'w', encoding='utf-8') as fp:
             fp.write(gpu_emu_check.INPUT + gpu_emu_check.CASES[sample][0] + 'end\n')
     else:
@@ -195,9 +207,9 @@ def check(job, ofd, work):
         for tag, cmd in (('c', [post_c]), ('py', [sys.executable, os.path.join(PYDIR, 'ofd_post.py')])):
             d = os.path.join(base, tag)
             with open(os.path.join(d, 'in.ofd'), encoding='utf-8') as fp:
-                text = [s for s in fp if not re.match(r'plot|far\dd|near\dd|end', s)]
+                text = [s for s in fp if not re.match(r'plot|far\dd|near\dd|matchingloss|end', s)]
             with open(os.path.join(d, 'post.ofd'), 'w', encoding='utf-8') as fp:
-                fp.write(''.join(text) + POSTKEYS + 'end\n')
+                fp.write(''.join(text) + POSTKEYS + POSTOPTS.get(sample, '') + 'end\n')
             ret = subprocess.run(cmd + ['post.ofd'], cwd=d, env=dict(os.environ, MPLBACKEND='Agg'),
                                  capture_output=True, text=True, timeout=300)
             if ret.returncode:

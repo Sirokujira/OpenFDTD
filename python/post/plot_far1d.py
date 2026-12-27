@@ -95,13 +95,14 @@ def plot(Post, Freq2, Pin, fSurface, cSurface):
                 efar = sol.farfield.farComponent(etheta, ephi)
                 pfar[ia, 0:7] = efar**2
 
-            # log
-            _log_f1d(fp, ip, adir, adiv, freq, Post['f1dangle'][ip], pfar)
-
             # normalization
             if Post['f1dnorm'] == 1:
                 pmax = np.max(pfar[:, 0])
-                pfar[:, 0:7] /= pmax
+                if pmax > 0:
+                    pfar[:, 0:7] /= pmax
+
+            # log (C版と同じく正規化した後の値)
+            _log_f1d(fp, ip, adir, adiv, freq, Post['f1dangle'][ip], pfar)
 
             # to dB
             if Post['f1ddb'] == 1:

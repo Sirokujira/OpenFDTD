@@ -641,7 +641,7 @@ python python/ofd_post.py model.ofd             # 同じディレクトリで作
 python python/tests/compare_c.py bin/ofd /tmp/compare-c   # C 版と結果を比べる
 ```
 
-- 給電・平面波・PML・周期境界・分散性媒質などの 18 件の入力で、C 版と 0.2% 以内で
+- 給電・平面波・PML・周期境界・分散性媒質などの 19 件の入力で、C 版と 0.2% 以内で
   一致することを CI で確かめています。
 - `tpa` / `waveamp` には対応していません。これらを含む入力はエラーで止まります
   (以前は無視して、TPA の無い計算を最後まで走らせていました)。

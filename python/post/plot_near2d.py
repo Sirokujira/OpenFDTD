@@ -83,13 +83,13 @@ def plot(Post, fPlanewave, Xn, Yn, Zn, Freq2, cEx, cEy, cEz, cHx, cHy, cHz, Ni, 
             xlabel = 'Y'
             ylabel = 'Z'
         elif idir == 1:
-            # Y面
+            # Y面 (near2dzoom は C版と同じく X の範囲、Z の範囲の順)
             j = np.argmin(abs(Yn - pos))
             pos = Yn[j]
-            k0 = 0  if zoom[0] == 0 else np.argmin(abs(Zn - zoom[1]))
-            k1 = Nz if zoom[0] == 0 else np.argmin(abs(Zn - zoom[2]))
-            i0 = 0  if zoom[0] == 0 else np.argmin(abs(Xn - zoom[3]))
-            i1 = Nx if zoom[0] == 0 else np.argmin(abs(Xn - zoom[4]))
+            k0 = 0  if zoom[0] == 0 else np.argmin(abs(Zn - zoom[3]))
+            k1 = Nz if zoom[0] == 0 else np.argmin(abs(Zn - zoom[4]))
+            i0 = 0  if zoom[0] == 0 else np.argmin(abs(Xn - zoom[1]))
+            i1 = Nx if zoom[0] == 0 else np.argmin(abs(Xn - zoom[2]))
             x = Zn[k0: k1 + 1]
             y = Xn[i0: i1 + 1]
             clabel = 'Y'

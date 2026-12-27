@@ -70,6 +70,9 @@ def main(argv):
     # [6] 近傍界面上 (2D)
     post.plot_near2d.plot(Post, fPlanewave, Xn, Yn, Zn, Freq2, cEx, cEy, cEz, cHx, cHy, cHz, Ni, Nj, Nk, N0, NN, gline)
 
+    # 画面に表示する
+    plt.show()
+
 # enyry point
 if __name__ == "__main__":
     main(sys.argv)
