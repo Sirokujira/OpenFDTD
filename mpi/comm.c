@@ -746,6 +746,9 @@ void comm_near3d(void)
 		memset(g_cHy_r, 0, size);  memset(g_cHy_i, 0, size);
 		memset(g_cHz_r, 0, size);  memset(g_cHz_i, 0, size);
 		// self copy
+		// H の -側の袖 (min - 1) は領域の端だけコピーする。内側の分割面では隣のランクの
+		// 担当で、2 方向以上に分けると角の袖は受信していない (古い値) ため、後から
+		// コピーするランクが正しい値を上書きしてしまう
 		for (int ifreq = 0; ifreq < NFreq2; ifreq++) {
 			for (int i = imin; i <  imax; i++) {
 			for (int j = jmin; j <= jmax; j++) {
@@ -778,8 +781,8 @@ void comm_near3d(void)
 			}
 			}
 			for (int i = imin - 0; i <= imax; i++) {
-			for (int j = jmin - 1; j <= jmax; j++) {
-			for (int k = kmin - 1; k <= kmax; k++) {
+			for (int j = jmin - (jmin == 0); j <= jmax; j++) {
+			for (int k = kmin - (kmin == 0); k <= kmax; k++) {
 				g_n = (Ni * i) + (Nj * j) + (Nk * k) + N0 + (ifreq * NN);
 				l_n = (ni * i) + (nj * j) + (nk * k) + n0 + (ifreq * nn);
 				g_cHx_r[g_n] = cHx_r[l_n];
@@ -787,9 +790,9 @@ void comm_near3d(void)
 			}
 			}
 			}
-			for (int i = imin - 1; i <= imax; i++) {
+			for (int i = imin - (imin == 0); i <= imax; i++) {
 			for (int j = jmin - 0; j <= jmax; j++) {
-			for (int k = kmin - 1; k <= kmax; k++) {
+			for (int k = kmin - (kmin == 0); k <= kmax; k++) {
 				g_n = (Ni * i) + (Nj * j) + (Nk * k) + N0 + (ifreq * NN);
 				l_n = (ni * i) + (nj * j) + (nk * k) + n0 + (ifreq * nn);
 				g_cHy_r[g_n] = cHy_r[l_n];
@@ -797,8 +800,8 @@ void comm_near3d(void)
 			}
 			}
 			}
-			for (int i = imin - 1; i <= imax; i++) {
-			for (int j = jmin - 1; j <= jmax; j++) {
+			for (int i = imin - (imin == 0); i <= imax; i++) {
+			for (int j = jmin - (jmin == 0); j <= jmax; j++) {
 			for (int k = kmin - 0; k <= kmax; k++) {
 				g_n = (Ni * i) + (Nj * j) + (Nk * k) + N0 + (ifreq * NN);
 				l_n = (ni * i) + (nj * j) + (nk * k) + n0 + (ifreq * nn);
@@ -884,8 +887,8 @@ void comm_near3d(void)
 				MPI_Recv(recv_r, nn, MPI_FLOAT, irank, tag, MPI_COMM_WORLD, &status);
 				MPI_Recv(recv_i, nn, MPI_FLOAT, irank, tag, MPI_COMM_WORLD, &status);
 				for (int i = imin - 0; i <= imax; i++) {
-				for (int j = jmin - 1; j <= jmax; j++) {
-				for (int k = kmin - 1; k <= kmax; k++) {
+				for (int j = jmin - (jmin == 0); j <= jmax; j++) {
+				for (int k = kmin - (kmin == 0); k <= kmax; k++) {
 					g_n = (Ni * i) + (Nj * j) + (Nk * k) + N0 + (ifreq * NN);
 					l_n = (ni * i) + (nj * j) + (nk * k) + n0;
 					g_cHx_r[g_n] = recv_r[l_n];
@@ -897,9 +900,9 @@ void comm_near3d(void)
 				// Hy
 				MPI_Recv(recv_r, nn, MPI_FLOAT, irank, tag, MPI_COMM_WORLD, &status);
 				MPI_Recv(recv_i, nn, MPI_FLOAT, irank, tag, MPI_COMM_WORLD, &status);
-				for (int i = imin - 1; i <= imax; i++) {
+				for (int i = imin - (imin == 0); i <= imax; i++) {
 				for (int j = jmin - 0; j <= jmax; j++) {
-				for (int k = kmin - 1; k <= kmax; k++) {
+				for (int k = kmin - (kmin == 0); k <= kmax; k++) {
 					g_n = (Ni * i) + (Nj * j) + (Nk * k) + N0 + (ifreq * NN);
 					l_n = (ni * i) + (nj * j) + (nk * k) + n0;
 					g_cHy_r[g_n] = recv_r[l_n];
@@ -911,8 +914,8 @@ void comm_near3d(void)
 				// Hz
 				MPI_Recv(recv_r, nn, MPI_FLOAT, irank, tag, MPI_COMM_WORLD, &status);
 				MPI_Recv(recv_i, nn, MPI_FLOAT, irank, tag, MPI_COMM_WORLD, &status);
-				for (int i = imin - 1; i <= imax; i++) {
-				for (int j = jmin - 1; j <= jmax; j++) {
+				for (int i = imin - (imin == 0); i <= imax; i++) {
+				for (int j = jmin - (jmin == 0); j <= jmax; j++) {
 				for (int k = kmin - 0; k <= kmax; k++) {
 					g_n = (Ni * i) + (Nj * j) + (Nk * k) + N0 + (ifreq * NN);
 					l_n = (ni * i) + (nj * j) + (nk * k) + n0;
@@ -1055,14 +1058,15 @@ void comm_snapshot_fields(int itime, double t,
 	if (commRank == 0) {
 		const int active = hdf5_snapshot_begin();
 
-		// 自分の担当分 (成分ごとに Yee 格子で実際に更新される範囲)
+		// 自分の担当分 (成分ごとに Yee 格子で実際に更新される範囲。
+		// H の -側の袖 (min - 1) は隣のランクの担当なので書かない。領域の端では範囲外)
 		if (active) {
 		hdf5_snapshot_put(0, 0, iMin, iMax - 1, jMin, jMax, kMin, kMax, ex, Ni, Nj, Nk, N0);
 		hdf5_snapshot_put(0, 1, iMin, iMax, jMin, jMax - 1, kMin, kMax, ey, Ni, Nj, Nk, N0);
 		hdf5_snapshot_put(0, 2, iMin, iMax, jMin, jMax, kMin, kMax - 1, ez, Ni, Nj, Nk, N0);
-		hdf5_snapshot_put(1, 0, iMin, iMax, jMin - 1, jMax, kMin - 1, kMax, hx, Ni, Nj, Nk, N0);
-		hdf5_snapshot_put(1, 1, iMin - 1, iMax, jMin, jMax, kMin - 1, kMax, hy, Ni, Nj, Nk, N0);
-		hdf5_snapshot_put(1, 2, iMin - 1, iMax, jMin - 1, jMax, kMin, kMax, hz, Ni, Nj, Nk, N0);
+		hdf5_snapshot_put(1, 0, iMin, iMax, jMin, jMax, kMin, kMax, hx, Ni, Nj, Nk, N0);
+		hdf5_snapshot_put(1, 1, iMin, iMax, jMin, jMax, kMin, kMax, hy, Ni, Nj, Nk, N0);
+		hdf5_snapshot_put(1, 2, iMin, iMax, jMin, jMax, kMin, kMax, hz, Ni, Nj, Nk, N0);
 		}
 
 		// 他ランクから 1 つずつ受け取り、その都度書き込んで捨てる
@@ -1119,9 +1123,9 @@ void comm_snapshot_fields(int itime, double t,
 				hdf5_snapshot_put(0, 0, imin, imax - 1, jmin, jmax, kmin, kmax, b_ex, bni, bnj, bnk, bn0);
 				hdf5_snapshot_put(0, 1, imin, imax, jmin, jmax - 1, kmin, kmax, b_ey, bni, bnj, bnk, bn0);
 				hdf5_snapshot_put(0, 2, imin, imax, jmin, jmax, kmin, kmax - 1, b_ez, bni, bnj, bnk, bn0);
-				hdf5_snapshot_put(1, 0, imin, imax, jmin - 1, jmax, kmin - 1, kmax, b_hx, bni, bnj, bnk, bn0);
-				hdf5_snapshot_put(1, 1, imin - 1, imax, jmin, jmax, kmin - 1, kmax, b_hy, bni, bnj, bnk, bn0);
-				hdf5_snapshot_put(1, 2, imin - 1, imax, jmin - 1, jmax, kmin, kmax, b_hz, bni, bnj, bnk, bn0);
+				hdf5_snapshot_put(1, 0, imin, imax, jmin, jmax, kmin, kmax, b_hx, bni, bnj, bnk, bn0);
+				hdf5_snapshot_put(1, 1, imin, imax, jmin, jmax, kmin, kmax, b_hy, bni, bnj, bnk, bn0);
+				hdf5_snapshot_put(1, 2, imin, imax, jmin, jmax, kmin, kmax, b_hz, bni, bnj, bnk, bn0);
 			}
 		}
 

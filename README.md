@@ -474,7 +474,8 @@ OFD_ARGS="-cpu" sh data/sample/tpa_slab_check.sh /path/to/bin/ofd_cuda /tmp/tpa-
 
 # 領域分割の取り方によらず結果が一致することの検証 (MPI 版)
 sh data/sample/tpa_decomp_check.sh /path/to/bin/ofd_mpi /tmp/tpa-decomp
-# 同じく 3 次元に広がる場で (TPA 層を x / y とも半分にした tpa_half、周期境界を y / z に回した pbc_yz を含む 8 サンプル)
+# 同じく 3 次元に広がる場で (TPA 層を x / y とも半分にした tpa_half、周期境界を y / z に回した pbc_yz、
+# 分割面が交わる線の磁界を見る near_cross を含む 11 サンプル)
 sh data/sample/decomp_check.sh /path/to/bin/ofd_mpi /tmp/decomp
 ```
 
@@ -500,6 +501,12 @@ Ey の交換 → Ez を減衰)。以前は 3 成分を先にまとめて交換�
 一致していましたが、TPA 層を x の半分だけにすると x 分割で透過率が 6 桁目でずれて
 いました (0.575055 → 0.575053)。`data/sample/decomp_check.sh` の `tpa_half`
 (TPA 層を x / y とも半分にした柱。Ey / Ez も立つ) がこの場合を検証します。
+
+領域を **2 方向以上に分けた MPI 実行** (`-p 1 2 2` / `2 2 2` など) では、以前は、分割面が
+交わる線の上で近傍界の磁界 (`near1d.log` / `near2d.log`、`ofd.out`) と HDF5 の
+`/timeseries/H` が誤っていました (rank 0 への集約が、正しい値を隣のランクの古い袖の値で
+上書きしていた)。計算そのものと、電界・遠方界・インピーダンスは正しい値です。
+1 方向だけの分割では起きません。`near_cross` がこの場合を検証します。
 
 検証結果 (`data/sample/tpa_slab.ofd`、透過率は CPU 版と完全一致):
 

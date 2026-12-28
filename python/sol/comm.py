@@ -440,16 +440,18 @@ def gather_near3d(Parm, Freq2,
                 imin + 0, imax + 1, jmin + 0, jmax + 1, kmin + 0, kmax + 0,
                 Ni, Nj, Nk, N0, ni, nj, nk, n0, g_start, l_start)
             # Hx
+            # Hの-側の袖(min-1)は領域の端だけコピーする。内側の分割面では隣のプロセスの担当で、
+            # 2方向以上に分けると角の袖は受信していないので、正しい値を上書きしてしまう
             _copy3d(g_cHx, cHx,
-                imin - 0, imax + 1, jmin - 1, jmax + 1, kmin - 1, kmax + 1,
+                imin - 0, imax + 1, jmin - (jmin == 0), jmax + 1, kmin - (kmin == 0), kmax + 1,
                 Ni, Nj, Nk, N0, ni, nj, nk, n0, g_start, l_start)
             # Hy
             _copy3d(g_cHy, cHy,
-                imin - 1, imax + 1, jmin - 0, jmax + 1, kmin - 1, kmax + 1,
+                imin - (imin == 0), imax + 1, jmin - 0, jmax + 1, kmin - (kmin == 0), kmax + 1,
                 Ni, Nj, Nk, N0, ni, nj, nk, n0, g_start, l_start)
             # Hz
             _copy3d(g_cHz, cHz,
-                imin - 1, imax + 1, jmin - 1, jmax + 1, kmin - 0, kmax + 1,
+                imin - (imin == 0), imax + 1, jmin - (jmin == 0), jmax + 1, kmin - 0, kmax + 1,
                 Ni, Nj, Nk, N0, ni, nj, nk, n0, g_start, l_start)
 
             """
@@ -528,7 +530,7 @@ def gather_near3d(Parm, Freq2,
                 # Hx
                 MPI.COMM_WORLD.Recv(recv, source=rank)
                 _copy3d(g_cHx, recv,
-                    imin - 0, imax + 1, jmin - 1, jmax + 1, kmin - 1, kmax + 1,
+                    imin - 0, imax + 1, jmin - (jmin == 0), jmax + 1, kmin - (kmin == 0), kmax + 1,
                     Ni, Nj, Nk, N0, ni, nj, nk, n0, g_start, l_start)
                 """
                 for i in range(imin - 0, imax + 1):
@@ -541,7 +543,7 @@ def gather_near3d(Parm, Freq2,
                 # Hy
                 MPI.COMM_WORLD.Recv(recv, source=rank)
                 _copy3d(g_cHy, recv,
-                    imin - 1, imax + 1, jmin - 0, jmax + 1, kmin - 1, kmax + 1,
+                    imin - (imin == 0), imax + 1, jmin - 0, jmax + 1, kmin - (kmin == 0), kmax + 1,
                     Ni, Nj, Nk, N0, ni, nj, nk, n0, g_start, l_start)
                 """
                 for i in range(imin - 1, imax + 1):
@@ -554,7 +556,7 @@ def gather_near3d(Parm, Freq2,
                 # Hz
                 MPI.COMM_WORLD.Recv(recv, source=rank)
                 _copy3d(g_cHz, recv,
-                    imin - 1, imax + 1, jmin - 1, jmax + 1, kmin - 0, kmax + 1,
+                    imin - (imin == 0), imax + 1, jmin - (jmin == 0), jmax + 1, kmin - 0, kmax + 1,
                     Ni, Nj, Nk, N0, ni, nj, nk, n0, g_start, l_start)
                 """
                 for i in range(imin - 1, imax + 1):

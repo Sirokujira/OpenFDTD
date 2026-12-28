@@ -9,8 +9,8 @@ compare_c.py : 同じ .ofd を C 版と Python 版で解き、ofd.log の数値�
 比べるもの:
   - 収束履歴 (E と H の平均値) と、入力インピーダンス・S パラメーター・結合度・散乱断面積の表
     (列ごとの最大値を基準に 0.2%。実測は 0.08% 以下で、差は単精度の丸め)
-  - Python 版の -vector、4 スレッド、mpiexec があれば 2 プロセス (x, y, z の分割) が、Python 版の
-    通常の実行と同じ表になること
+  - Python 版の -vector、4 スレッド、mpiexec があれば 2 / 4 / 8 プロセス (x, y, z の分割) が、
+    Python 版の通常の実行と同じ表と、同じ ofd.npz (近傍界など) になること
   - ofd_post.py の feed / point / far0d / far1d / far2d / near1d / near2d.log が、C 版の ofd_post と同じこと
     (図は画面に出さない。図の中身は test_post_plot.py)
   - 対応していない tpa / waveamp の入力が、エラーで止まること
@@ -95,7 +95,8 @@ solver = 120 20 1e-9
 VECTOR = ['dipole', 'debye', 'vector_lossy_feed']
 MPI = [(s, p) for s in ('dipole_couple', 'pbc', 'vector_lossy_feed') for p in ('mpi 2 1 1', 'mpi 1 1 2')] + \
     [('feed_mur', 'mpi 1 2 1'), ('wave_pml', 'mpi 1 2 1'), ('no_frequency2', 'mpi 2 1 1'),
-     ('edge', 'mpi 1 2 1'), ('edge', 'mpi 1 1 2'), ('edge_x', 'mpi 2 1 1'), ('edge_x', 'mpi 1 2 1')]
+     ('edge', 'mpi 1 2 1'), ('edge', 'mpi 1 1 2'), ('edge_x', 'mpi 2 1 1'), ('edge_x', 'mpi 1 2 1'),
+     ('feed_mur', 'mpi 2 2 2'), ('wave_pml', 'mpi 1 2 2')]   # 分割面が交わる線
 THREAD = ['debye', 'feed_mur', 'feed_pbc_double', 'wave_pml']   # Disp, Mur, Pbc, Pml, Near3d を複数スレッドで
 POST = ['dipole_couple', 'feed_mur', 'wave_pml', 'misc', 'pec_plate',  # 給電、平面波、1 周波数、物体なし
         'edge', 'no_frequency1']                                      # 周期境界、frequency1 の無い入力
@@ -336,11 +337,15 @@ def check(job, ofd, work):
         return not msg, '%s : c vs py post logs %s' % (sample, msg)
     else:
         opt = {'vector': ['-vector'], 'thread': ['-n', '4']}.get(kind) or ['-p'] + kind.split()[1:]
-        launcher = [] if kind in ('vector', 'thread') else os.environ.get('MPIEXEC', 'mpiexec').split() + ['-n', '2']
+        launcher = [] if kind in ('vector', 'thread') else os.environ.get('MPIEXEC', 'mpiexec').split() + \
+            ['-n', str(np.prod([int(n) for n in kind.split()[1:]]))]
         ref, tag = 'py', kind.replace(' ', '')
         if run(launcher + py + opt, os.path.join(base, tag), sample) != (0, True):
             return False, '%s : %s failed' % (sample, kind)
     diff, where = compare(os.path.join(base, ref, 'ofd.log'), os.path.join(base, tag, 'ofd.log'))
+    if kind.startswith('mpi') and sample != 'no_frequency2':    # 集めた近傍界など、後処理に渡す全配列
+        diff, where = max((diff, where), gpu_emu_check.compare(
+            *(os.path.join(base, t, 'ofd.npz') for t in (ref, tag))))
     return diff <= TOL, '%s : %s vs %s, max difference %.2e%s' % (
         sample, ref, tag, diff, '' if diff <= TOL else ' at ' + where)
 
@@ -357,7 +362,7 @@ def main():
     if shutil.which(os.environ.get('MPIEXEC', 'mpiexec').split()[0]):
         stage2 += [(p, s) for s, p in MPI] + [('abort', MPI[0][0])]
     else:
-        print('mpiexec not found : 2 process runs are skipped')
+        print('mpiexec not found : MPI runs are skipped')
 
     bad = 0
     for stage in (stage1, stage2):

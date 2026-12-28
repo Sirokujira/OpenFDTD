@@ -268,6 +268,26 @@ def test_freq_scale_like_c(tmp_path, key):
     assert f('2 -10')[0] == 0 and f('3')[0] == 0
 
 
+def test_near2d_object_like_c(tmp_path):
+    """near2dobj は 0 以外なら物体を描く"""
+    z, args, index = near_args()
+    gline = np.array([[[-0.02, 0, -0.02], [0.02, 0, 0.02]]])
+    n = []
+    for value in (0, 1, 2):
+        p = setup_post(tmp_path, 'plotnear2d = Ex Y 0\nnear2dobj = %d\n' % value, source=1)
+        p.update(index)
+        post.plot_near2d.plot(p, *args, gline)
+        n.append(len(axes()[0].lines))
+        plt.close('all')
+    assert n[0] == 0 and n[1] == n[2] > 0
+
+
+def test_admittance_of_zero_impedance(tmp_path):
+    p = setup_post(tmp_path, 'plotyin = 1\n')
+    post.plot_fchar.plot(p, F1, F1, np.array([[0, 50, 0]], 'c16'), None, None, np.zeros((0, 3)), None, None, None)
+    assert np.allclose(ydata(axes()[0])[:2], [[0, 20, 0], [0, 0, 0]])
+
+
 # 1 : 直方体の 12 辺と給電点、2 : 1 セルの直方体にある Ex, Ey, Ez が 4 本ずつ
 @pytest.mark.parametrize('mode, lines', [(1, 12 + 1), (2, 12)])
 def test_ofd_shows_geometry_and_exits(tmp_path, monkeypatch, mode, lines):
