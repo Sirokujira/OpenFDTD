@@ -5,6 +5,12 @@ incidence function (gauss derivative)
 波形 : 既定はガウス微分パルス。waveamp キー指定時 (WaveAmp > 0) は
 CW 正弦波 (振幅 WaveAmp [V/m], 角周波数 WaveOmega) に切り替わる。
 TPA 等の非線形解析では振幅の絶対値が意味を持つため CW 波源を用いる。
+
+fi  : 時刻 t の波形
+dfi : 1 ステップの増分 fi(t) - fi(t - dt)。区間の中点の微分 dt * f'(t - dt/2) で求める
+      (dt の 2 次精度)。更新式 (update*_p_*) は E^n - E^(n-1) に対応する入射波の
+      増分を要るので、t で微分すると誘電体・磁性体で dt の 1 次の誤差になる
+      (検証 : data/sample/slab_rt_check.sh)
 注意 : 本ヘッダは ofd.h (WaveAmp/WaveOmega の宣言) の後に include すること。
 */
 
@@ -26,27 +32,21 @@ static inline void finc(
 
 	// CW 正弦波源 (waveamp キー指定時)
 	// f(t) = E0 * s(t) * sin(ωt), s(t) : raised-cosine ランプ (0 <= t <= tr)
-	// dfi は既存のパルス波源と同じく dt * df/dt を返す
 	if (WaveAmp > 0) {
-		if (t <= 0) {
-			*fi  = 0;
-			*dfi = 0;
-			return;
-		}
 		const double tr = FINC_CW_RAMP_CYCLES * (2 * PI / WaveOmega);
-		double s, ds;
-		if (t < tr) {
-			s  = 0.5 * (1 - cos(PI * t / tr));
-			ds = 0.5 * (PI / tr) * sin(PI * t / tr);
+		const double tm = t - (0.5 * dt);
+		*fi  = 0;
+		*dfi = 0;
+		if (t > 0) {
+			const double s = (t < tr) ? 0.5 * (1 - cos(PI * t / tr)) : 1;
+			*fi = (real_t)(WaveAmp * fc * s * sin(WaveOmega * t));
 		}
-		else {
-			s  = 1;
-			ds = 0;
+		if (tm > 0) {
+			const double s  = (tm < tr) ? 0.5 * (1 - cos(PI * tm / tr)) : 1;
+			const double ds = (tm < tr) ? 0.5 * (PI / tr) * sin(PI * tm / tr) : 0;
+			*dfi = (real_t)(dt * WaveAmp * fc * ((ds * sin(WaveOmega * tm))
+			                                   + (s * WaveOmega * cos(WaveOmega * tm))));
 		}
-		const double sn = sin(WaveOmega * t);
-		const double cs = cos(WaveOmega * t);
-		*fi  = (real_t)(WaveAmp * fc * s * sn);
-		*dfi = (real_t)(dt * WaveAmp * fc * ((ds * sn) + (s * WaveOmega * cs)));
 		return;
 	}
 
@@ -54,5 +54,7 @@ static inline void finc(
 	const double ex = (at * at < 16) ? exp(-at * at) : 0;
 	//const double ex = exp(-at * at);
 	*fi = (real_t)(at * ex * fc);
-	*dfi = (real_t)(dt * ai * (1 - 2 * at * at) * ex * fc);
+	const double am = ai * (t - (0.5 * dt));
+	const double em = (am * am < 16) ? exp(-am * am) : 0;
+	*dfi = (real_t)(dt * ai * (1 - 2 * am * am) * em * fc);
 }

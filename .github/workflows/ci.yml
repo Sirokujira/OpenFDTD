@@ -75,6 +75,11 @@ jobs:
       - name: Validation test — plane wave on PEC plate
         run: sh data/sample/pec_plate_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-pec
 
+      # 平面波 + 誘電体・磁性体 : 1/4 波長の板の反射 0.6 と透過 0.8
+      # (入射波の時間微分の時刻。完全導体では見えない。根拠は data/sample/slab_rt.ofd)
+      - name: Validation test — slab R/T
+        run: sh data/sample/slab_rt_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-slab
+
       # 後処理を HDF5 から読む経路 (ofd_post -h5) : ofd.out から読んだのと出力が一致すること
       # (/post の余白込み近傍界 DFT・給電・入力電力。data/sample/hdf5_post_check.sh)
       - name: Validation test — post processing from HDF5
@@ -218,6 +223,11 @@ jobs:
       # (ofd_post が足す入射界の位相・向き。根拠は data/sample/pec_plate.ofd)
       - name: Validation test — plane wave on PEC plate
         run: sh data/sample/pec_plate_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-pec
+
+      # 平面波 + 誘電体・磁性体 : 1/4 波長の板の反射 0.6 と透過 0.8
+      # (入射波の時間微分の時刻。完全導体では見えない。根拠は data/sample/slab_rt.ofd)
+      - name: Validation test — slab R/T
+        run: sh data/sample/slab_rt_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-slab
 
       # 後処理を HDF5 から読む経路 (ofd_post -h5) : ofd.out から読んだのと出力が一致すること
       # (/post の余白込み近傍界 DFT・給電・入力電力。data/sample/hdf5_post_check.sh)
@@ -381,6 +391,12 @@ jobs:
         shell: bash
         run: sh data/sample/pec_plate_check.sh "$GITHUB_WORKSPACE/bin/ofd.exe" /tmp/smoke-pec
 
+      # 平面波 + 誘電体・磁性体 : 1/4 波長の板の反射 0.6 と透過 0.8
+      # (入射波の時間微分の時刻。完全導体では見えない。根拠は data/sample/slab_rt.ofd)
+      - name: Validation test — slab R/T
+        shell: bash
+        run: sh data/sample/slab_rt_check.sh "$GITHUB_WORKSPACE/bin/ofd.exe" /tmp/smoke-slab
+
       # 後処理を HDF5 から読む経路 (ofd_post -h5) : ofd.out から読んだのと出力が一致すること
       # (/post の余白込み近傍界 DFT・給電・入力電力。data/sample/hdf5_post_check.sh)
       - name: Validation test — post processing from HDF5
@@ -542,6 +558,14 @@ jobs:
           OFD_ARGS: -p 1 1 2
         run: sh data/sample/pec_plate_check.sh "$GITHUB_WORKSPACE/bin/ofd_mpi" /tmp/mpi-pec
 
+      # 平面波 + 誘電体・磁性体 : 1/4 波長の板の反射 0.6 と透過 0.8
+      # (入射波の時間微分の時刻。完全導体では見えない。根拠は data/sample/slab_rt.ofd)
+      - name: Validation test — slab R/T (2 processes)
+        env:
+          OFD_LAUNCHER: mpirun --oversubscribe -n 2
+          OFD_ARGS: -p 1 1 2
+        run: sh data/sample/slab_rt_check.sh "$GITHUB_WORKSPACE/bin/ofd_mpi" /tmp/mpi-slab
+
       # 後処理を HDF5 から読む経路 (ofd_post -h5) : ofd.out から読んだのと出力が一致すること
       # (/post の余白込み近傍界 DFT・給電・入力電力。data/sample/hdf5_post_check.sh)
       - name: Validation test — post processing from HDF5 (2 processes)
@@ -651,6 +675,13 @@ jobs:
           OFD_ARGS: -cpu
         run: sh data/sample/pec_plate_check.sh "$GITHUB_WORKSPACE/bin/ofd_cuda" /tmp/cuda-pec
 
+      # 平面波 + 誘電体・磁性体 : 1/4 波長の板の反射 0.6 と透過 0.8
+      # (入射波の時間微分の時刻。完全導体では見えない。根拠は data/sample/slab_rt.ofd)
+      - name: Validation test — slab R/T (ofd_cuda, CPU execution mode)
+        env:
+          OFD_ARGS: -cpu
+        run: sh data/sample/slab_rt_check.sh "$GITHUB_WORKSPACE/bin/ofd_cuda" /tmp/cuda-slab
+
       # 後処理を HDF5 から読む経路 (ofd_post -h5) : ofd.out から読んだのと出力が一致すること
       # (/post の余白込み近傍界 DFT・給電・入力電力。data/sample/hdf5_post_check.sh)
       - name: Validation test — post processing from HDF5 (ofd_cuda, CPU execution mode)
@@ -717,6 +748,14 @@ jobs:
           OFD_LAUNCHER: mpirun --oversubscribe -n 2
           OFD_ARGS: -cpu -p 1 1 2
         run: sh data/sample/pec_plate_check.sh "$GITHUB_WORKSPACE/bin/ofd_cuda_mpi" /tmp/cuda-mpi-pec
+
+      # 平面波 + 誘電体・磁性体 : 1/4 波長の板の反射 0.6 と透過 0.8
+      # (入射波の時間微分の時刻。完全導体では見えない。根拠は data/sample/slab_rt.ofd)
+      - name: Validation test — slab R/T (ofd_cuda_mpi, 2 processes)
+        env:
+          OFD_LAUNCHER: mpirun --oversubscribe -n 2
+          OFD_ARGS: -cpu -p 1 1 2
+        run: sh data/sample/slab_rt_check.sh "$GITHUB_WORKSPACE/bin/ofd_cuda_mpi" /tmp/cuda-mpi-slab
 
       # 後処理を HDF5 から読む経路 (ofd_post -h5) : ofd.out から読んだのと出力が一致すること
       # (/post の余白込み近傍界 DFT・給電・入力電力。data/sample/hdf5_post_check.sh)

@@ -33,7 +33,7 @@ ctest --test-dir build --output-on-failure   # 全件
 | テスト名 | 対象 | 検証内容 |
 |---|---|---|
 | `complex` | `include/complex.h` | 四則・絶対値・偏角・sin/cos/sqrt/inv、0 除算が (0,0) を返すこと、float 版との整合 |
-| `finc` | `include/finc.h` | ガウス微分パルスと CW 正弦波の両モード、伝搬遅延、`(a·t)²≥16` の打ち切り、ランプの連続性、`dfi = dt·d(fi)/dt` |
+| `finc` | `include/finc.h` | ガウス微分パルスと CW 正弦波の両モード、伝搬遅延、`(a·t)²≥16` の打ち切り、ランプの連続性、`dfi = fi(t) − fi(t − dt)` |
 | `utils` | `sol/utils.c` | `nearest` / `getspan` / `calcdft` / `tokenize` |
 | `vfeed` | `sol/vfeed.c` | 給電波形のピーク振幅 1 への正規化、奇対称性、遅延の平行移動 |
 | `ingeometry` | `sol/ingeometry.c` | 直方体・楕円体・円柱・三角柱・角錐台・円錐台の内外判定、未知コードは常に外 |
@@ -98,7 +98,7 @@ ID 配列一式をテスト内で構築する。`tests/test_setupid.c` の
 
 例:
 - `d_sin(z)` は `sin x cosh y + i cos x sinh y` と比較する
-- `finc` の `dfi` は `fi` の中心差分と比較する
+- `finc` の `dfi` は `fi` の 1 ステップの増分と比較する
 - `vfeed` のピークは正規化の定義から `t = tw + td + (tw/4)/√2` で 1
 - `calcdft` は線形性と、周波数 0 で総和になることで検証する
 
