@@ -22,7 +22,7 @@ int main(void)
 	double x1, x2;
 	double y1, y2, y3;
 	double z0, z1, z2, z3, z4, z5;
-	char   str[BUFSIZ], cmd[BUFSIZ];
+	char   str[256], cmd[BUFSIZ];
 	const double d = 5e-3;		// cell size
 	const int    oc = 5;		// outer cells
 	const char name[] = "sample2";

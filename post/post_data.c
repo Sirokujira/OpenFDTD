@@ -7,15 +7,17 @@ read post data
 #include "ofd.h"
 #include "ofd_prototype.h"
 
-#define MAXTOKEN 1000
+// sol/input_data.c と揃える (同じ .ofd を読む)
+#define MAXLINE  65536
+#define MAXTOKEN 4000
 
 int post_data(FILE *fp)
 {
 	int    ntoken, nline;
 	int    version = 0;
-	char   prog[BUFSIZ];
-	char   strline[BUFSIZ], strkey[BUFSIZ], strsave[BUFSIZ];
-	char   *token[MAXTOKEN];
+	char   prog[MAXLINE];
+	char   strline[MAXLINE], strkey[MAXLINE], strsave[MAXLINE];
+	char   *token[MAXTOKEN + 1];   // + 1 : tokenize() が書く終端の NULL
 	const char sep[] = " \t";			// separator
 	const char errfmt3[] = "*** invalid %s data #%d\n";
 

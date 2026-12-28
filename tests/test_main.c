@@ -67,6 +67,7 @@ void test_readhdf5(void);
 void test_ev2d(void);
 void test_ev3dlib(void);
 void test_solve(void);
+void test_datalib(void);
 
 typedef struct {
 	const char *name;
@@ -109,6 +110,7 @@ static const testcase_t tests[] = {
 	{"ev2d",       test_ev2d},
 	{"ev3dlib",    test_ev3dlib},
 	{"solve",      test_solve},
+	{"datalib",    test_datalib},
 };
 
 static const int ntest = (int)(sizeof(tests) / sizeof(tests[0]));

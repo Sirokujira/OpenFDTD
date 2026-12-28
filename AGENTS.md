@@ -31,6 +31,7 @@ sh data/sample/dipole_gain_check.sh      "$PWD/bin/ofd" /tmp/gain-check    # 遠
 sh data/sample/pec_plate_check.sh        "$PWD/bin/ofd" /tmp/pec-check     # 平面波の全電界 (定在波 2|sin kz|)
 sh data/sample/hdf5_post_check.sh        "$PWD/bin/ofd" /tmp/h5post-check  # ofd_post -h5 が ofd.out と同じ出力
 sh data/sample/thread_check.sh          "$PWD/bin/ofd" /tmp/thread-check  # -n 1 と -n 4 でログが一致 (OpenMP の競合)
+sh data/sample/datalib_check.sh         "$PWD/bin/ofd" /tmp/datalib-check  # datalib (.ofd を作る C API) のサンプルが手書きの .ofd と同じ結果
 sh data/sample/decomp_check.sh          "$PWD/bin/ofd_mpi" /tmp/decomp-check  # MPI の分割 (x/y/z/2x2x2) で 1 プロセスと一致
 # Python 版 (pip install -r python/requirements.txt pytest)
 (cd python && python -m pytest) && python python/tests/compare_c.py bin/ofd /tmp/compare-c  # C 版と結果が一致
@@ -56,6 +57,7 @@ MPI / CUDA を触ったら該当ビルドも通すこと (下記「4 実装」�
 | `cuda/`, `cuda_mpi/` | GPU カーネル (`.cu`)。`sol/` の一部と同名で対になる |
 | `post/` | 後処理 `ofd_post` (遠方界・近傍界・作図) |
 | `src/` | 各実装の `main` |
+| `datalib/` | `.ofd` を作る C API とサンプル (ソルバーとは独立。.ofd の書式を変えたら合わせる) |
 | `include/` | 共通ヘッダ (`ofd.h`, `complex.h`, `ofd_prototype.h` 等) |
 | `data/sample/` | サンプル `.ofd` と検証スクリプト |
 
@@ -224,7 +226,7 @@ Windows は vcpkg (`hdf5[core,zlib]:x64-windows-static-md`)。szip は libaec �
 - 発熱密度 (`Thermal: dissipated` と HDF5 の `/loss`) は 4 実装とも対応。計算は共通の
   `power_loss()` (`sol/setupDft.c`)、MPI の集約は `comm_loss()` (`mpi/comm.c`)。
   値は入射振幅 1 あたりの相対量。温度分布は計算しない (理由は README の「発熱密度」)。
-- `datalib/` (`.ofd` をプログラム生成する C API、5 ファイル) は CMake から参照されて
-  おらずビルド対象外・テストなし。
+- `datalib/` (`.ofd` をプログラム生成する C API) が対応するのは本家のキーのみ。このリポジトリで
+  足した `tpa` / `waveamp` / `hdf5` / `plot3dgeom` を書く関数は無い。
 - 遠方界の正規化は、給電では半波長ダイポールの放射電力と利得 (±3%、`dipole_gain_check.sh`)、
   平面波では Mie 解との比較 (0.625〜1.6 倍、`sphere_rcs_check.sh`) で確かめている。
