@@ -2,12 +2,13 @@
 """
 sol.planewave.f のテスト
 
-入射平面波の電界 fi とその時間微分項 dfi を計算する。
+入射平面波の電界 fi と、その 1 ステップの増分 dfi を計算する。
     tau = t - ((x-p9)*p6 + (y-p10)*p7 + (z-p11)*p8) / p14   # 遅延時間
     at  = p12 * tau
     ex  = exp(-at^2)  (at^2 >= 16 では 0 に打ち切り)
     fi  = at * ex * f0
-    dfi = p13 * p12 * (1 - 2*at^2) * ex * f0
+    dfi = fi(t) - fi(t - dt) を区間の中点の微分で求めたもの (am = p12 * (tau - dt/2))
+        = p13 * p12 * (1 - 2*am^2) * exp(-am^2) * f0
 
 ここで p6..p8=伝搬方向単位ベクトル, p9..p11=基準点, p12=波形係数 a,
 p13=dt, p14=光速 C。
@@ -38,7 +39,9 @@ def reference_f(x, y, z, t, f0, p):
     at = p[12] * tau
     ex = math.exp(-at ** 2) if at ** 2 < 16 else 0.0
     fi = at * ex * f0
-    dfi = p[13] * p[12] * (1 - 2 * at ** 2) * ex * f0
+    am = p[12] * (tau - 0.5 * p[13])
+    em = math.exp(-am ** 2) if am ** 2 < 16 else 0.0
+    dfi = p[13] * p[12] * (1 - 2 * am ** 2) * em * f0
     return fi, dfi
 
 
@@ -56,12 +59,13 @@ def test_matches_reference_formula():
 
 
 def test_zero_at_retarded_origin():
-    # 遅延時間 tau = 0 では at=0 -> fi=0, ex=1 -> dfi = p13*p12*f0
+    # 遅延時間 tau = 0 では at=0 -> fi=0。dfi は区間 [-dt, 0] の中点の微分
     p = make_p()
     f0 = 3.0
     fi, dfi = planewave.f(0.0, 0.0, 0.0, 0.0, f0, p)
     assert fi == pytest.approx(0.0)
-    assert dfi == pytest.approx(p[13] * p[12] * f0)
+    am = -0.5 * p[12] * p[13]
+    assert dfi == pytest.approx(p[13] * p[12] * (1 - 2 * am ** 2) * math.exp(-am ** 2) * f0)
 
 
 def test_far_tail_is_cut_off():
@@ -86,15 +90,12 @@ def test_propagation_delay_shifts_waveform():
     assert fi_shifted == pytest.approx(fi_origin, rel=1e-9, abs=1e-15)
 
 
-def test_dfi_is_dt_times_time_derivative():
-    # dfi = dt * d(fi)/dt を中心差分で確認(物理的な意味の検証)
+def test_dfi_is_one_step_increment():
+    # dfi = fi(t) - fi(t - dt)。残差は (a dt)^2 の大きさ (1e-4) で、
+    # 区間の端 t の微分だと a dt = 1e-2 の大きさでずれて落ちる
     p = make_p()
     f0 = 1.5
-    x = y = z = 0.0
     t = 1.3e-11
-    h = 1.0e-15
-    fi_p, _ = planewave.f(x, y, z, t + h, f0, p)
-    fi_m, _ = planewave.f(x, y, z, t - h, f0, p)
-    num_deriv = (fi_p - fi_m) / (2 * h)
-    _, dfi = planewave.f(x, y, z, t, f0, p)
-    assert dfi == pytest.approx(p[13] * num_deriv, rel=1e-5)
+    fi1, dfi = planewave.f(0.0, 0.0, 0.0, t, f0, p)
+    fi0, _ = planewave.f(0.0, 0.0, 0.0, t - p[13], f0, p)
+    assert dfi == pytest.approx(fi1 - fi0, rel=1e-3)
