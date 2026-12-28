@@ -26,14 +26,18 @@ HDF5 出力 (time_series_data.h5) の共有 API。
     time_H {nsnap}                    H の時刻 [s] = time - Dt/2  (f8, 追記)
                                       (leapfrog なので E と H は半ステップずれる)
     E     {nsnap, Nx+1, Ny+1, Nz+1, 3}  Ex,Ey,Ez の瞬時値 [V/m] (f4, 追記)
-    H     {nsnap, Nx+1, Ny+1, Nz+1, 3}  Hx,Hy,Hz の瞬時値 [A/m] (f4, 追記)
+    H     {nsnap, Nx+1, Ny+1, Nz+1, 3}  η0 Hx,η0 Hy,η0 Hz の瞬時値 [V/m] (f4, 追記)
 /freqdomain/                          周波数領域の分布図用 (最終 DFT 結果)
     freq  {NFreq2}                    周波数 [Hz] (f8)
     E     {NFreq2, Nx+1, Ny+1, Nz+1, 3, 2}  複素振幅 (re,im) [V/m] (f4)
-    H     {NFreq2, Nx+1, Ny+1, Nz+1, 3, 2}  複素振幅 (re,im) [A/m] (f4)
+    H     {NFreq2, Nx+1, Ny+1, Nz+1, 3, 2}  複素振幅 (re,im) の η0 倍 [V/m] (f4)
+    ソルバー内部の H は η0 = 376.73 Ω 倍した値で、上の 2 つはそのまま書く
+    (A/m にするには η0 で割る)。平面波入射は散乱界で解くので、/timeseries と
+    /freqdomain はどちらも**散乱界**で、入射界は入っていない (post/planewave.c)。
 /loss/
     P_loss {NFreq2, Nx+1, Ny+1, Nz+1} 損失電力密度 (f4)
-        p = (1/2)(σe|E|^2 + σm|H|^2)。ただし E/H は近傍界 DFT の値で、
+        p = (1/2)(σe|E|^2 + σm|H|^2) (H は A/m。平面波入射では入射界を足した
+        全界。分散材料は ε の虚部を σe に直す)。ただし E/H は近傍界 DFT の値で、
         sol/setupDft.c が入射スペクトルで正規化しているため
         **入射振幅 1 あたりの相対量**であり W/m^3 の絶対値ではない。
         絶対値が要るときは入射電力で換算すること。

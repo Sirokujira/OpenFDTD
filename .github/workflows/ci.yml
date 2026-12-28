@@ -80,6 +80,11 @@ jobs:
       - name: Validation test — slab R/T
         run: sh data/sample/slab_rt_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-slab
 
+      # 発熱密度の絶対値 : 損失板の吸収率が解析解と合うこと (電気・磁気・分散材料。
+      # 平面波は散乱界 + 入射界で数える。根拠は data/sample/slab_loss_check.sh)
+      - name: Validation test — slab loss
+        run: sh data/sample/slab_loss_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-slab-loss
+
       # 後処理を HDF5 から読む経路 (ofd_post -h5) : ofd.out から読んだのと出力が一致すること
       # (/post の余白込み近傍界 DFT・給電・入力電力。data/sample/hdf5_post_check.sh)
       - name: Validation test — post processing from HDF5
@@ -228,6 +233,11 @@ jobs:
       # (入射波の時間微分の時刻。完全導体では見えない。根拠は data/sample/slab_rt.ofd)
       - name: Validation test — slab R/T
         run: sh data/sample/slab_rt_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-slab
+
+      # 発熱密度の絶対値 : 損失板の吸収率が解析解と合うこと (電気・磁気・分散材料。
+      # 平面波は散乱界 + 入射界で数える。根拠は data/sample/slab_loss_check.sh)
+      - name: Validation test — slab loss
+        run: sh data/sample/slab_loss_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-slab-loss
 
       # 後処理を HDF5 から読む経路 (ofd_post -h5) : ofd.out から読んだのと出力が一致すること
       # (/post の余白込み近傍界 DFT・給電・入力電力。data/sample/hdf5_post_check.sh)
@@ -396,6 +406,12 @@ jobs:
       - name: Validation test — slab R/T
         shell: bash
         run: sh data/sample/slab_rt_check.sh "$GITHUB_WORKSPACE/bin/ofd.exe" /tmp/smoke-slab
+
+      # 発熱密度の絶対値 : 損失板の吸収率が解析解と合うこと (電気・磁気・分散材料。
+      # 平面波は散乱界 + 入射界で数える。根拠は data/sample/slab_loss_check.sh)
+      - name: Validation test — slab loss
+        shell: bash
+        run: sh data/sample/slab_loss_check.sh "$GITHUB_WORKSPACE/bin/ofd.exe" /tmp/smoke-slab-loss
 
       # 後処理を HDF5 から読む経路 (ofd_post -h5) : ofd.out から読んだのと出力が一致すること
       # (/post の余白込み近傍界 DFT・給電・入力電力。data/sample/hdf5_post_check.sh)
@@ -566,6 +582,14 @@ jobs:
           OFD_ARGS: -p 1 1 2
         run: sh data/sample/slab_rt_check.sh "$GITHUB_WORKSPACE/bin/ofd_mpi" /tmp/mpi-slab
 
+      # 発熱密度の絶対値 : 損失板の吸収率が解析解と合うこと (電気・磁気・分散材料。
+      # 平面波は散乱界 + 入射界で数える。根拠は data/sample/slab_loss_check.sh)
+      - name: Validation test — slab loss (2 processes)
+        env:
+          OFD_LAUNCHER: mpirun --oversubscribe -n 2
+          OFD_ARGS: -p 1 1 2
+        run: sh data/sample/slab_loss_check.sh "$GITHUB_WORKSPACE/bin/ofd_mpi" /tmp/mpi-slab-loss
+
       # 後処理を HDF5 から読む経路 (ofd_post -h5) : ofd.out から読んだのと出力が一致すること
       # (/post の余白込み近傍界 DFT・給電・入力電力。data/sample/hdf5_post_check.sh)
       - name: Validation test — post processing from HDF5 (2 processes)
@@ -682,6 +706,13 @@ jobs:
           OFD_ARGS: -cpu
         run: sh data/sample/slab_rt_check.sh "$GITHUB_WORKSPACE/bin/ofd_cuda" /tmp/cuda-slab
 
+      # 発熱密度の絶対値 : 損失板の吸収率が解析解と合うこと (電気・磁気・分散材料。
+      # 平面波は散乱界 + 入射界で数える。根拠は data/sample/slab_loss_check.sh)
+      - name: Validation test — slab loss (ofd_cuda, CPU execution mode)
+        env:
+          OFD_ARGS: -cpu
+        run: sh data/sample/slab_loss_check.sh "$GITHUB_WORKSPACE/bin/ofd_cuda" /tmp/cuda-slab-loss
+
       # 後処理を HDF5 から読む経路 (ofd_post -h5) : ofd.out から読んだのと出力が一致すること
       # (/post の余白込み近傍界 DFT・給電・入力電力。data/sample/hdf5_post_check.sh)
       - name: Validation test — post processing from HDF5 (ofd_cuda, CPU execution mode)
@@ -756,6 +787,14 @@ jobs:
           OFD_LAUNCHER: mpirun --oversubscribe -n 2
           OFD_ARGS: -cpu -p 1 1 2
         run: sh data/sample/slab_rt_check.sh "$GITHUB_WORKSPACE/bin/ofd_cuda_mpi" /tmp/cuda-mpi-slab
+
+      # 発熱密度の絶対値 : 損失板の吸収率が解析解と合うこと (電気・磁気・分散材料。
+      # 平面波は散乱界 + 入射界で数える。根拠は data/sample/slab_loss_check.sh)
+      - name: Validation test — slab loss (ofd_cuda_mpi, 2 processes)
+        env:
+          OFD_LAUNCHER: mpirun --oversubscribe -n 2
+          OFD_ARGS: -cpu -p 1 1 2
+        run: sh data/sample/slab_loss_check.sh "$GITHUB_WORKSPACE/bin/ofd_cuda_mpi" /tmp/cuda-mpi-slab-loss
 
       # 後処理を HDF5 から読む経路 (ofd_post -h5) : ofd.out から読んだのと出力が一致すること
       # (/post の余白込み近傍界 DFT・給電・入力電力。data/sample/hdf5_post_check.sh)
