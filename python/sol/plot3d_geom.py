@@ -84,6 +84,10 @@ def shape(Parm, Nx, Ny, Nz, Xn, Yn, Zn, iFeed, gline, mline):
         elif idir == 2:
             ax.plot([Xn[i]] * 2, [Yn[j]] * 2, [Zn[k], Zn[k + 1]], 'r')
 
+# 画面に表示する
+def show():
+    plt.show()
+
 # Yee格子の電界点を描く
 #@jit(cache=True)
 def cell(Parm, Nx, Ny, Nz, Xn, Yn, Zn, iEx, iEy, iEz, Ni, Nj, Nk, N0):

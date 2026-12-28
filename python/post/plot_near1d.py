@@ -54,16 +54,19 @@ def plot(Post, fPlanewave, Xn, Yn, Zn, Freq2, cEx, cEy, cEz, cHx, cHy, cHz, Ni, 
         if   idir == 0:
             j = np.argmin(abs(Yn - pos1))
             k = np.argmin(abs(Zn - pos2))
+            pos1, pos2 = Yn[j], Zn[k]  # 実際に電磁界を求める節点の座標 (C版と同じ)
             x = Xn
             xlabel = 'X [m]  (Y = %.4gm, Z = %.4gm)' % (Yn[j], Zn[k])
         elif idir == 1:
             k = np.argmin(abs(Zn - pos1))
             i = np.argmin(abs(Xn - pos2))
+            pos1, pos2 = Zn[k], Xn[i]
             x = Yn
             xlabel = 'Y [m]  (Z = %.4gm, X = %.4gm)' % (Zn[k], Xn[i])
         elif idir == 2:
             i = np.argmin(abs(Xn - pos1))
             j = np.argmin(abs(Yn - pos2))
+            pos1, pos2 = Xn[i], Yn[j]
             x = Zn
             xlabel = 'Z [m]  (X = %.4gm, Y = %.4gm)' % (Xn[i], Yn[j])
         #print(iline, i, j, k)
@@ -193,11 +196,13 @@ def plot(Post, fPlanewave, Xn, Yn, Zn, Freq2, cEx, cEy, cEz, cHx, cHy, cHz, Ni, 
             ax.set_title('%s\n%s, f = %.3f%s, max = %.4g%s' %
                 (Post['title'], compo, freq * Post['fscale'], Post['funit'], dmax, strunit))
 
+    fp.close()
+
 # (private) near1d.log
 def _log_n1d(fp, iline, freq, compo, idir, x, p1, p2, y):
 
     # header
-    fp.write('#%d : frequency[Hz] = %.3e\n' % (iline, freq))
+    fp.write('#%d : frequency[Hz] = %.5e\n' % (iline + 1, freq))
     fp.write(' No.     X[m]        Y[m]        Z[m]       ')
     if compo.startswith('E'):
         fp.write('E[V/m]      Ex[V/m]   Ex[deg]    Ey[V/m]   Ey[deg]    Ez[V/m]   Ez[deg]\n')

@@ -3,6 +3,8 @@
 plot_iter.py
 """
 
+import cmath
+import math
 import numpy as np
 import matplotlib.pyplot as plt
 import sol.dft
@@ -14,10 +16,12 @@ def plot(Post, Freq1, Eiter, Hiter, Iiter, Niter, VFeed, IFeed, VPoint, Ntime):
         _average(Post, Eiter, Hiter, Iiter, Niter)
 
     if Post['feed'] > 0:
+        _log_feed(Post, Freq1, VFeed, IFeed, Ntime)
         _feed_waveform(Post, VFeed, IFeed, Ntime)
         _feed_spectrum(Post, Freq1, VFeed, IFeed, Ntime)
 
     if Post['point'] > 0:
+        _log_point(Post, Freq1, VPoint, Ntime)
         _point_waveform(Post, VPoint, Ntime)
         _point_spectrum(Post, Freq1, VPoint, Ntime)
 
@@ -59,6 +63,54 @@ def _average(Post, Eiter, Hiter, Iiter, Niter):
 
     # 罫線ON
     ax.grid(True)
+
+# (private) feed.log : 時間波形とスペクトル (書式はC版と同じ)
+def _log_feed(Post, Freq1, VFeed, IFeed, Ntime):
+
+    if (VFeed.shape[0] < 1) or (Ntime < 2):
+        return
+    dt = Post['dt']
+
+    with open('feed.log', 'wt', encoding='utf-8') as fp:
+        for ifeed in range(VFeed.shape[0]):
+            fp.write('feed #%d (waveform)\n' % (ifeed + 1))
+            fp.write('    No.    time[sec]      V[V]          I[A]\n')
+            for n in range(Ntime):
+                fp.write('%7d %13.5e %13.5e %13.5e\n' % (n, n * dt, abs(VFeed[ifeed, n]), abs(IFeed[ifeed, n])))
+        for ifeed in range(VFeed.shape[0]):
+            v = _spectrum(VFeed[ifeed], Freq1, dt, Ntime)
+            i = _spectrum(IFeed[ifeed], Freq1, dt, Ntime)
+            fp.write('feed #%d (spectrum)\n' % (ifeed + 1))
+            fp.write(' No. frequency[Hz]       V          I\n')
+            for n, freq in enumerate(Freq1):
+                fp.write('%4d %13.5e %10.5f %10.5f\n' % (n, freq, abs(v[n]), abs(i[n])))
+
+# (private) point.log : 時間波形とスペクトル (書式はC版と同じ)
+def _log_point(Post, Freq1, VPoint, Ntime):
+
+    npoint = VPoint.shape[0] - (2 if VPoint.shape[0] > 2 else 0)
+    if (npoint < 1) or (Ntime < 2):
+        return
+    dt = Post['dt']
+
+    with open('point.log', 'wt', encoding='utf-8') as fp:
+        for ipoint in range(npoint):
+            fp.write('point #%d (waveform)\n' % (ipoint + 1))
+            fp.write('    No.    time[sec]      E[V/m]\n')
+            for n in range(Ntime):
+                fp.write('%7d %13.5e %13.5e\n' % (n, n * dt, abs(VPoint[ipoint, n])))
+        for ipoint in range(npoint):
+            e = _spectrum(VPoint[ipoint], Freq1, dt, Ntime)
+            fp.write('point #%d (spectrum)\n' % (ipoint + 1))
+            fp.write(' No. frequency[Hz]  amplitude   degree\n')
+            for n, freq in enumerate(Freq1):
+                fp.write('%4d %13.5e %9.5f %9.3f\n' % (n, freq, abs(e[n]), math.degrees(cmath.phase(e[n]))))
+
+# (private) 最大値で正規化したスペクトル
+def _spectrum(wave, Freq1, dt, Ntime):
+    f = [sol.dft.calc(Ntime, wave[0: Ntime], freq, dt, 0) for freq in Freq1]
+    fmax = max([abs(v) for v in f], default=0)
+    return [v / fmax if fmax > 0 else 0 for v in f]
 
 # (private) 給電点の時間波形 (2D)
 def _feed_waveform(Post, VFeed, IFeed, Ntime):

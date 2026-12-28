@@ -581,6 +581,45 @@ jobs:
             /tmp/mpi-thermal/*.log
           if-no-files-found: ignore
 
+  # ------------------------------------------------------------------
+  # Python 版 (python/)。C 版とは別に書かれた実装なので、同じ .ofd を両方で
+  # 解いて比べると、片方だけの誤りが食い違いとして見つかる。
+  # GPU 版 (python/sol_cuda/) は、ランナーに GPU が無いので numba.cuda の
+  # 代用層で走らせて CPU 版と比べる。
+  # ------------------------------------------------------------------
+  test-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libhdf5-dev openmpi-bin libopenmpi-dev
+          pip install -r python/requirements.txt pytest
+
+      - name: Build ofd (C, reference)
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DWITH_CUDA=OFF -DWITH_MPI=OFF -DWITH_TESTS=OFF
+          cmake --build build -j"$(nproc)"
+
+      - name: Unit tests (pytest)
+        run: cd python && python -m pytest
+
+      - name: Validation test — Python vs C (all physics, 2 processes, post)
+        env:
+          MPIEXEC: mpiexec --oversubscribe
+        run: python python/tests/compare_c.py bin/ofd "$RUNNER_TEMP/compare-c"
+
+      - name: Validation test — GPU kernels on the emulation layer (no GPU)
+        env:
+          MPIEXEC: mpiexec --oversubscribe
+        run: python python/tests/gpu_emu_check.py "$RUNNER_TEMP/gpu-emu"
+
   # CUDA 版 (ofd_cuda) と CUDA+MPI 版 (ofd_cuda_mpi) のビルド検証。
   # ランナーに GPU は無いが、
   #   - nvcc でのコンパイル・リンクは通せる (ビルドリストの取りこぼしを検出)

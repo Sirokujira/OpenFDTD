@@ -7,7 +7,7 @@
 
 ```sh
 cd python
-pip install numpy numba pytest
+pip install -r requirements.txt pytest
 python -m pytest
 ```
 
@@ -23,3 +23,9 @@ python -m pytest
 | `test_update_equivalence.py` | `sol.update{Ex..Hz}` | vector 版 / no-vector 版の数学的等価性 |
 | `test_update_reference.py` | `sol.updateEx/Hx` | Yee 格子ステンシルの参照実装一致 |
 | `test_average.py` | `sol.average.calcA` | 平均電磁界の和、加法性・非負性 |
+| `test_input_data.py` | `sol.input_data` | 全入力キー、省略・空行、入力の誤りと非対応のキー |
+| `test_datalib.py` | `datalib`, `post.post_data` | 書いた .ofd を読み戻した値 |
+| `test_geometry.py` | `sol.geometry` | 全 14 形状の内外判定と線分を、C 版のソースをコンパイルして比べる |
+| `test_post_plot.py` | `post.plot_*` | 図の線・面・題名を解析値と比べる |
+| `compare_c.py` (スクリプト) | `ofd.py` 全体 | 同じ .ofd の C 版との一致 (後処理のログを含む)、`-vector`、4 スレッド、2 プロセス、1 プロセスが落ちたときに全体が終わること |
+| `gpu_emu_check.py` (スクリプト) | `sol_cuda/` | `numba.cuda` の代用層 (`cuda_emu.py`) で全カーネルを走らせ CPU 版と比べる |

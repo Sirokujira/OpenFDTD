@@ -95,13 +95,14 @@ def plot(Post, Freq2, Pin, fSurface, cSurface):
                 efar = sol.farfield.farComponent(etheta, ephi)
                 pfar[ia, 0:7] = efar**2
 
-            # log
-            _log_f1d(fp, ip, adir, adiv, freq, Post['f1dangle'][ip], pfar)
-
             # normalization
             if Post['f1dnorm'] == 1:
                 pmax = np.max(pfar[:, 0])
-                pfar[:, 0:7] /= pmax
+                if pmax > 0:
+                    pfar[:, 0:7] /= pmax
+
+            # log (C版と同じく正規化した後の値)
+            _log_f1d(fp, ip, adir, adiv, freq, Post['f1dangle'][ip], pfar)
 
             # to dB
             if Post['f1ddb'] == 1:
@@ -180,9 +181,11 @@ def plot(Post, Freq2, Pin, fSurface, cSurface):
                     ax.set_ylabel(Post['farname'] + ' ' + Post['f1dunit'])
 
                 # title
-                iamax = np.argmax(pfar[:, m])
+                iamax = np.argmax(pfar[:, 0])  # E-abs
                 ax.set_title('%s\n%s, f = %.3g%s, max = %.4g%s @ %gdeg' % \
                     (Post['title'], strplane, freq * Post['fscale'], Post['funit'], dmax, Post['f1dunit'], angle[iamax]))
+
+    fp.close()
 
 # (private) far1d.log
 def _log_f1d(fp, ip, adir, adiv, freq, angle0, pfar):
@@ -190,10 +193,10 @@ def _log_f1d(fp, ip, adir, adiv, freq, angle0, pfar):
     # header
     fp.write('#%d : %s-plane' % (ip + 1, adir))
     if   adir == 'V':
-        fp.write(' (phi = %.2fdeg)' % angle0)
+        fp.write(' (phi = %.2f[deg])' % angle0)
     elif adir == 'H':
-        fp.write(' (theta = %.2fdeg)' % angle0)
-    fp.write(', frequency[Hz] = %.3e\n' % freq)
+        fp.write(' (theta = %.2f[deg])' % angle0)
+    fp.write(', frequency[Hz] = %.5e\n' % freq)
     fp.write('  No.   deg    E-abs[dB]  E-theta[dB]    E-phi[dB]  E-major[dB]  E-minor[dB]   E-RHCP[dB]   E-LHCP[dB] AxialRatio[dB]\n')
 
     # body

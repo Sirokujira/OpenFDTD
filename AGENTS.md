@@ -32,6 +32,9 @@ sh data/sample/pec_plate_check.sh        "$PWD/bin/ofd" /tmp/pec-check     # 平
 sh data/sample/hdf5_post_check.sh        "$PWD/bin/ofd" /tmp/h5post-check  # ofd_post -h5 が ofd.out と同じ出力
 sh data/sample/thread_check.sh          "$PWD/bin/ofd" /tmp/thread-check  # -n 1 と -n 4 でログが一致 (OpenMP の競合)
 sh data/sample/decomp_check.sh          "$PWD/bin/ofd_mpi" /tmp/decomp-check  # MPI の分割 (x/y/z/2x2x2) で 1 プロセスと一致
+# Python 版 (pip install -r python/requirements.txt pytest)
+(cd python && python -m pytest) && python python/tests/compare_c.py bin/ofd /tmp/compare-c  # C 版と結果が一致
+(cd python && python tests/gpu_emu_check.py /tmp/pygpu-emu)  # Python の GPU カーネル (GPU 不要。代用層で走らせて CPU 版と比べる)
 # GPU カーネル (CUDA も GPU も不要。.cu を代用層で C++ としてビルドし、HDM 相当で走らせて -cpu と比べる)
 sh tests/gpu_emu/build.sh /tmp/gpu-emu && sh data/sample/gpu_emu_check.sh /tmp/gpu-emu /tmp/gpu-emu-check
 # メモリ安全 (全サンプル × ofd + ofd_post を ASan で。ビルド方法はスクリプト冒頭)
@@ -47,6 +50,7 @@ MPI / CUDA を触ったら該当ビルドも通すこと (下記「4 実装」�
 
 | パス | 役割 |
 |---|---|
+| `python/` | Python 版 (numba)。C 版と別に書かれた実装。CI が同じ .ofd の結果を C 版と比べる。`tpa` / `waveamp` は非対応 (エラー) |
 | `sol/` | CPU (OpenMP) 実装。入力パース・setup・FDTD 更新・出力 |
 | `mpi/` | MPI 版の差分 (`comm*.c`, `setup_mpi.c`, `solve.c`)。他は `sol/` を共用 |
 | `cuda/`, `cuda_mpi/` | GPU カーネル (`.cu`)。`sol/` の一部と同名で対になる |
@@ -186,13 +190,14 @@ OFD_LAUNCHER="mpirun --oversubscribe -n 2" OFD_ARGS="-p 1 1 2" \
 
 ## CI
 
-`.github/workflows/ci.yml` の 5 ジョブ :
+`.github/workflows/ci.yml` の 6 ジョブ :
 
 | ジョブ | ビルドするもの | 検証 |
 |---|---|---|
 | `build-cpu` / `build-macos` / `build-windows` | `ofd`, `ofd_post` | dipole スモーク + TPA 解析解 (Linux/macOS は発熱密度、Linux は RCS も) |
 | `build-mpi` | `ofd_mpi`, `ofd_post` | dipole の 1/2 プロセス一致 + 分割不変性 + TPA 解析解・発熱密度 (2 プロセス) |
 | `build-cuda` | `ofd_cuda`, `ofd_cuda_mpi` | `-cpu` 実行で TPA 解析解 + 発熱密度 + 分割不変性、代用層で GPU カーネルを実行 (`gpu_emu_check.sh`) |
+| `test-python` | `ofd` (比較の相手) | Python 版の pytest と、C 版との結果の比較 (GPU 版 `python/sol_cuda/` は代用層で実行。実機は未確認) |
 
 ランナーに GPU は無いので CUDA 版の検証は `-cpu` (GPU を使わない実行モード) で行う。
 セル毎の演算は `__host__ __device__` の共通関数なので物理の正しさは判定できる。

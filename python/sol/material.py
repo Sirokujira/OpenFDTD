@@ -9,6 +9,7 @@ from numba import jit
 import sol.geometry
 
 # Yee格子の電界点と磁界点の物性値番号を計算する
+# 注意 : numbaのキャッシュはファイルごとなので、sol/geometry.pyのinsideを変えたら本ファイルも更新すること
 @jit(cache=True, nopython=True)
 def setup(
     Nx, Ny, Nz, Xn, Yn, Zn, Xc, Yc, Zc, iGeometry, fGeometry,

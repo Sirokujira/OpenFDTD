@@ -205,7 +205,8 @@ def factor(ifreq, k, Pin, nfeed, matchingloss, ETA0):
         s = 0
         for ifeed in range(nfeed):
             s += 0.5 * Pin[ifreq, ifeed, matchingloss]
-        ffctr = k / math.sqrt(8 * math.pi * ETA0 * s)
+        if s > 0:  # 収束していないと入力電力が0以下になることがある
+            ffctr = k / math.sqrt(8 * math.pi * ETA0 * s)
     else:
         # 平面波入射 (solver + post)
         einc = 1
