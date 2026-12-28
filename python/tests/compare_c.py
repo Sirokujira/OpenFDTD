@@ -202,6 +202,17 @@ def check(job, ofd, work):
     elif kind == 'reject':
         ret, end = run(py, os.path.join(base, 'py'), sample)
         return ret != 0 and not end, '%s : rejected' % sample
+    elif kind == 'abort':
+        # 1 プロセスだけが例外で落ちても、残りが待ち続けないこと (ログを書けなくする)
+        d = os.path.join(base, 'abort')
+        os.makedirs(os.path.join(d, 'ofd.log'), exist_ok=True)
+        shutil.copy(os.path.join(base, 'py', 'in.ofd'), d)
+        cmd = os.environ.get('MPIEXEC', 'mpiexec').split() + ['-n', '2'] + py + ['-p', '2', '1', '1', 'in.ofd']
+        try:
+            ret = subprocess.run(cmd, cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+        except subprocess.TimeoutExpired:
+            return False, '%s : other process hangs after an exception' % sample
+        return ret.returncode != 0, '%s : all processes stop after an exception' % sample
     elif kind == 'post':
         post_c = os.path.join(os.path.dirname(ofd), 'ofd_post')
         for tag, cmd in (('c', [post_c]), ('py', [sys.executable, os.path.join(PYDIR, 'ofd_post.py')])):
@@ -238,7 +249,7 @@ def main():
     stage1 = [('c', s) for s in SAMPLES] + [('reject', s) for s in REJECT]
     stage2 = [('vector', s) for s in VECTOR] + [('post', s) for s in POST]
     if shutil.which(os.environ.get('MPIEXEC', 'mpiexec').split()[0]):
-        stage2 += [(p, s) for s in MPI for p in ('mpi 2 1 1', 'mpi 1 1 2')]
+        stage2 += [(p, s) for s in MPI for p in ('mpi 2 1 1', 'mpi 1 1 2')] + [('abort', MPI[0])]
     else:
         print('mpiexec not found : 2 process runs are skipped')
 

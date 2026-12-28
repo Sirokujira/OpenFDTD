@@ -343,6 +343,14 @@ def _args(argv, version):
 
     return GPU, VECTOR, thread, Npx, Npy, Npz, f_dtype, prompt, ofd_in
 
+# (private) 例外で終わるとき、通信で待っている他のプロセスも終わらせる
+def _abort_all(*exc):
+    sys.__excepthook__(*exc)
+    sys.stderr.flush()
+    if MPI.COMM_WORLD.Get_size() > 1:
+        MPI.COMM_WORLD.Abort(1)
+
 # enyry point
 if __name__ == "__main__":
+    sys.excepthook = _abort_all
     main(sys.argv)
