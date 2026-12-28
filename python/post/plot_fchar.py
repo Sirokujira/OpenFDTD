@@ -65,7 +65,7 @@ def _fchar(itype, Post, Freq1, Freq2, Zin, Ref, Pin, Spara, Coupling, fSurface, 
     elif (itype == 4):
         npage = 1 if (npoint > 0) else 0
     elif (itype == 5):
-        npage = nfeed
+        npage = nfeed if (npoint > 0) else 0
     elif (itype == 6):
         npage = 1
 

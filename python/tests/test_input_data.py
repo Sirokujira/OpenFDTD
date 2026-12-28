@@ -9,6 +9,8 @@ C 版のテスト (tests/test_input.c) が固定している約束から取る�
   - 最大反復回数は nout の倍数に切り上げる (以前は切り捨て)
   - 対応していない tpa / waveamp と入力の誤りは ValueError
     (以前は無視して、TPA の無い別の計算を最後まで走らせていた)
+  - キーと = の間の空白、`end` の後の行、項目の足りない solver / frequency の行、UTF-8 以外の
+    文字のコメントは、C 版と同じに扱う
 """
 
 import glob
@@ -108,6 +110,14 @@ def test_material_geometry_load(tmp_path):
     BASE + ['geometry = 1 61 0 1 0 1 0 1'],
     BASE + ['geometry = 9 1 0 1 0 1 0 1'],
     BASE + ['planewave = 90 0 1'],
+    BASE[:2] + ['planewave = 90 0 1'] + BASE[2:],     # 順番によらない
+    BASE + ['load = Z 0 0 0.01 Q 50'],
+    BASE + ['material = 1 -2 0 1 0'],
+    BASE + ['material = 1 2 0 1 -1'],
+    BASE + ['material = 2 0 0 1 1'],
+    BASE + ['geometry = 1 51 0 1 2 3 4 5'],
+    BASE + ['geometry = 1 1 0 1 2 3 4'],
+    BASE + ['frequency1 = 2e9 3e9 -1'],
     without('feed'),
     without('xmesh'),
     without('xmesh') + ['xmesh = 0 0 1'],
@@ -119,6 +129,42 @@ def test_material_geometry_load(tmp_path):
 def test_invalid_input_raises(tmp_path, lines):
     with pytest.raises(ValueError):
         parse(tmp_path, lines)
+
+
+def test_spaces_and_lines_after_end(tmp_path):
+    extra = ['geometry = 1 1 0 1 2 3 4 5', 'point = X 0 0 0.01 +Y', 'load = z 0 0 0.01 r 50']
+    _, d = parse(tmp_path, BASE + extra)
+    lines = [s.replace(' = ', '\t=  ') for s in BASE + extra] + ['end'] + extra + ['feed = Z 0 0 0 1 0 50']
+    _, e = parse(tmp_path, lines)
+    for name in NAMES:
+        assert np.array_equal(d[name], e[name]), name
+    assert (len(d['iGeometry']), len(d['iPoint']), len(d['iFeed'])) == (2, 3, 1)
+
+
+@pytest.mark.parametrize('rcl', ['r', 'c', 'l'])
+def test_lower_case_load(tmp_path, rcl):
+    _, d = parse(tmp_path, BASE + ['load = z 0 0 0.01 %s 1e-9' % rcl])
+    _, e = parse(tmp_path, BASE + ['load = Z 0 0 0.01 %s 1e-9' % rcl.upper()])
+    assert len(d['iGeometry']) + len(d['iInductor']) == 1
+    assert all(np.array_equal(d[name], e[name]) for name in NAMES)
+
+
+def test_short_lines_are_ignored(tmp_path):
+    Parm, d = parse(tmp_path, without(('solver', 'frequency')) + ['solver = 100 50', 'frequency1 = 2e9 3e9'])
+    assert Parm['solver'] == [3000, 50, 1e-3]       # 既定値は C 版と同じ
+    assert len(d['Freq1']) == 0
+
+
+def test_material_type_and_extra_values(tmp_path):
+    _, d = parse(tmp_path, BASE + ['material = 3 2 0 1 0', 'geometry = 2 1 0 1 2 3 4 5 6'])
+    assert d['iMaterial'][2] == 1 and list(d['fMaterial'][2, :4]) == [1, 0, 1, 0]
+    assert list(d['fGeometry'][0]) == [0, 1, 2, 3, 4, 5, 0, 0]
+
+
+def test_non_utf8_text(tmp_path):
+    fn = tmp_path / 'a.ofd'
+    fn.write_bytes('\n'.join([BASE[0], '# 平面'] + BASE[1:] + ['end']).encode('cp932'))
+    assert input_data.read(str(fn), input_data.const())[0] == 16
 
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data')

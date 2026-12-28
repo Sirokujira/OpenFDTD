@@ -51,7 +51,7 @@ def plot(Post, Freq2, Pin, fSurface, cSurface, gline):
     gx0 = (gxmin + gxmax) / 2
     gy0 = (gymin + gymax) / 2
     gz0 = (gzmin + gzmax) / 2
-    gfctr = Post['f2dobj'] / max(gxmax - gxmin, gymax - gymin, gzmax - gzmin, 1e-20)
+    gfctr = Post['f2dobj'] / max(math.sqrt((gxmax - gxmin)**2 + (gymax - gymin)**2 + (gzmax - gzmin)**2) / 2, 1e-20)
     #print(gxmin, gxmax, gymin, gymax, gzmin, gzmax, gx0, gy0, gz0, gfctr)
 
     # plot
@@ -99,11 +99,11 @@ def plot(Post, Freq2, Pin, fSurface, cSurface, gline):
                         phmax = ph[iph]
             #print(thmax, phmax)
 
-            # 最小値
-            if Post['f2ddb'] == 1:
-                rmin = rmax - abs(Post['f2dscale'][2] - Post['f2dscale'][1])
+            # 半径0と1に対応する値
+            if Post['f2dscale'][0] == 1:
+                r0, r1 = Post['f2dscale'][1:3]  # 指定スケール
             else:
-                rmin = 0
+                r0, r1 = (rmax - 40 if Post['f2ddb'] == 1 else 0), rmax
 
             # figure
             nfig += 1
@@ -113,7 +113,7 @@ def plot(Post, Freq2, Pin, fSurface, cSurface, gline):
 
             # plot
             ph2d, th2d = np.meshgrid(np.deg2rad(ph), np.deg2rad(th))
-            r = np.maximum((pfar[:, :, m] - rmin) / (rmax - rmin), 0)
+            r = np.maximum((pfar[:, :, m] - r0) / (r1 - r0), 0)
             x = r * np.cos(ph2d) * np.sin(th2d)
             y = r * np.sin(ph2d) * np.sin(th2d)
             z = r                * np.cos(th2d)

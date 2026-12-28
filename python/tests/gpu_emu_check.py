@@ -118,6 +118,8 @@ def compare(file1, file2):
         if key in ('arr_18', 'arr_19', 'arr_20') and a.size:
             n = h_nodes(d1, int(key[-2:]) - 18)
             a, b = a[n], b[n]
+        if a.dtype.kind in 'iu' and not np.array_equal(a, b):   # 反復回数、時間ステップ
+            return float('inf'), key
         if a.dtype.kind in 'fc' and a.size:
             scale = np.abs(a).max()
             nonzero += scale > 0

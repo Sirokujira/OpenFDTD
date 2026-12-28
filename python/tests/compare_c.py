@@ -9,9 +9,9 @@ compare_c.py : 同じ .ofd を C 版と Python 版で解き、ofd.log の数値�
 比べるもの:
   - 収束履歴 (E と H の平均値) と、入力インピーダンス・S パラメーター・結合度・散乱断面積の表
     (列ごとの最大値を基準に 0.2%。実測は 0.08% 以下で、差は単精度の丸め)
-  - Python 版の -vector、mpiexec があれば 2 プロセス (x 分割と z 分割) が、Python 版の
+  - Python 版の -vector、4 スレッド、mpiexec があれば 2 プロセス (x, y, z の分割) が、Python 版の
     通常の実行と同じ表になること
-  - ofd_post.py の far0d / far1d / far2d / near1d / near2d.log が、C 版の ofd_post と同じこと
+  - ofd_post.py の feed / point / far0d / far1d / far2d / near1d / near2d.log が、C 版の ofd_post と同じこと
     (図は画面に出さない。図の中身は test_post_plot.py)
   - 対応していない tpa / waveamp の入力が、エラーで止まること
 """
@@ -22,6 +22,8 @@ import re
 import shutil
 import subprocess
 import sys
+
+import numpy as np
 
 import gpu_emu_check
 
@@ -41,9 +43,12 @@ SAMPLES = [
     'vector_lossy_feed', 'vector_lossy_pw',   # 損失のある媒質
     'pec_plate',          # frequency1 の無い入力
     'feed_mur', 'feed_pbc_double', 'wave_pml', 'misc',  # 全機能を入れた入力 (gpu_emu_check.py の CASES)
+    'no_frequency2',      # frequency2 を省略した入力
 ]
 VECTOR = ['dipole', 'debye', 'vector_lossy_feed']
-MPI = ['dipole_couple', 'pbc', 'vector_lossy_feed']
+MPI = [(s, p) for s in ('dipole_couple', 'pbc', 'vector_lossy_feed') for p in ('mpi 2 1 1', 'mpi 1 1 2')] + \
+    [('feed_mur', 'mpi 1 2 1'), ('wave_pml', 'mpi 1 2 1'), ('no_frequency2', 'mpi 2 1 1')]
+THREAD = ['debye', 'feed_mur', 'feed_pbc_double', 'wave_pml']   # Disp, Mur, Pbc, Pml, Near3d を複数スレッドで
 POST = ['dipole_couple', 'feed_mur', 'wave_pml', 'misc', 'pec_plate']  # 給電、平面波、1 周波数、物体なし
 # 後処理で比べる入力 : 元の入力から plot の行を除き、これを足す
 POSTKEYS = '''plotiter = 1
@@ -172,12 +177,58 @@ def compare_post(d1, d2, pbc):
     return ''
 
 
+def compare_wave(d1, d2):
+    """feed.log / point.log (波形とスペクトル) を行ごとに比べる"""
+    for name in ('feed.log', 'point.log'):
+        text = []
+        for d in (d1, d2):
+            fn = os.path.join(d, name)
+            text.append(open(fn, encoding='utf-8').read().split('\n') if os.path.exists(fn) else [])
+        if len(text[0]) != len(text[1]):
+            return '%s : %d vs %d lines' % (name, len(text[0]), len(text[1]))
+        rows = []
+        for s1, s2 in zip(*text):
+            t1, t2 = s1.split(), s2.split()
+            if t1 and NUM.match(t1[0]):
+                rows.append(([float(v) for v in t1], [float(v) for v in t2]))
+                continue
+            if t1 != t2:
+                return '%s : %s vs %s' % (name, s1, s2)
+            msg, rows = _wave_table(rows), []
+            if msg:
+                return '%s : %s' % (name, msg)
+    return ''
+
+
+def _wave_table(rows):
+    if not rows:
+        return ''
+    a, b = (np.array([r[i] for r in rows]) for i in (0, 1))
+    if a.shape != b.shape:
+        return 'different columns'
+    for m in range(a.shape[1]):
+        diff = abs(a[:, m] - b[:, m])
+        if a[:, m].min() < 0 or a[:, m].max() > 2 and m == 3:    # 位相 [deg]
+            diff = abs((diff + 180) % 360 - 180) * (a[:, 2] > 1e-2)
+            tol = 0.5
+        else:
+            tol = TOL * abs(a[:, m]).max()
+        if diff.max() > tol:
+            return 'column %d : %g vs %g' % (m, a[diff.argmax(), m], b[diff.argmax(), m])
+    return ''
+
+
 def run(cmd, d, sample):
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d)
     if sample == 'misc':
         with open(os.path.join(d, 'in.ofd'), 'w', encoding='utf-8') as fp:
             fp.write(gpu_emu_check.INPUT + gpu_emu_check.MISC + 'end\n')
+    elif sample == 'no_frequency2':
+        with open(os.path.join(SAMPLE, 'dipole.ofd'), encoding='utf-8') as fp:
+            text = [s for s in fp if not s.startswith('frequency2')]
+        with open(os.path.join(d, 'in.ofd'), 'w', encoding='utf-8') as fp:
+            fp.writelines(text)
     elif sample in gpu_emu_check.CASES:
         with open(os.path.join(d, 'in.ofd'), 'w', encoding='utf-8') as fp:
             fp.write(gpu_emu_check.INPUT + gpu_emu_check.CASES[sample][0] + 'end\n')
@@ -226,11 +277,12 @@ def check(job, ofd, work):
             if ret.returncode:
                 return False, '%s : %s post failed %s' % (sample, tag, ret.stderr[-500:])
         msg = compare_post(os.path.join(base, 'c'), os.path.join(base, 'py'),
-                           any(re.match(r'pbc\s*=.*1', s) for s in text))
+                           any(re.match(r'pbc\s*=.*1', s) for s in text)) or \
+            compare_wave(os.path.join(base, 'c'), os.path.join(base, 'py'))
         return not msg, '%s : c vs py post logs %s' % (sample, msg)
     else:
-        opt = ['-vector'] if kind == 'vector' else ['-p'] + kind.split()[1:]
-        launcher = [] if kind == 'vector' else os.environ.get('MPIEXEC', 'mpiexec').split() + ['-n', '2']
+        opt = {'vector': ['-vector'], 'thread': ['-n', '4']}.get(kind) or ['-p'] + kind.split()[1:]
+        launcher = [] if kind in ('vector', 'thread') else os.environ.get('MPIEXEC', 'mpiexec').split() + ['-n', '2']
         ref, tag = 'py', kind.replace(' ', '')
         if run(launcher + py + opt, os.path.join(base, tag), sample) != (0, True):
             return False, '%s : %s failed' % (sample, kind)
@@ -247,9 +299,9 @@ def main():
 
     # 1 段目の結果を 2 段目が使う
     stage1 = [('c', s) for s in SAMPLES] + [('reject', s) for s in REJECT]
-    stage2 = [('vector', s) for s in VECTOR] + [('post', s) for s in POST]
+    stage2 = [('vector', s) for s in VECTOR] + [('thread', s) for s in THREAD] + [('post', s) for s in POST]
     if shutil.which(os.environ.get('MPIEXEC', 'mpiexec').split()[0]):
-        stage2 += [(p, s) for s in MPI for p in ('mpi 2 1 1', 'mpi 1 1 2')] + [('abort', MPI[0])]
+        stage2 += [(p, s) for s, p in MPI] + [('abort', MPI[0][0])]
     else:
         print('mpiexec not found : 2 process runs are skipped')
 

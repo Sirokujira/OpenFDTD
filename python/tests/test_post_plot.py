@@ -141,6 +141,29 @@ def test_far2d_surface(tmp_path, gline):
     assert float(m.group(1)) / float(m.group(2)) == pytest.approx(2 / 3, rel=0.01)
 
 
+@pytest.mark.parametrize('scale, radius', [
+    ('', lambda db: (db - db.max() + 40) / 40),
+    ('far2dscale = -80 -20\n', lambda db: (db + 80) / 60),
+])
+def test_far2d_scale_and_object(tmp_path, scale, radius):
+    fs, cs = small_box()
+    p = setup_post(tmp_path, 'plotfar2d = 18 36\n' + scale, source=1)
+    surf = []
+    import mpl_toolkits.mplot3d.axes3d as axes3d
+    plot_surface = axes3d.Axes3D.plot_surface
+    axes3d.Axes3D.plot_surface = lambda ax, x, y, z, **k: surf.append(np.sqrt(x**2 + y**2 + z**2))
+    try:
+        post.plot_far2d.plot(p, F1[:1], np.zeros((1, 0, 2)), fs, cs, np.array([[[0, 0, 0], [0, 0, 1.]]]))
+    finally:
+        axes3d.Axes3D.plot_surface = plot_surface
+    rows = [r.split() for r in (tmp_path / 'far2d.log').read_text().split('\n') if r.strip()[:1].isdigit()]
+    db = np.array([float(r[-8]) for r in rows]).reshape(19, 37)
+    assert np.allclose(surf[0], np.maximum(radius(db), 0), atol=1e-4)
+    # 物体は、外接する直方体の対角線の半分が far2dobj (既定 0.5) になる大きさ
+    z = axes()[0].lines[0].get_data_3d()[2]
+    assert np.allclose(z, [-0.5, 0.5])
+
+
 @pytest.mark.parametrize('nfreq, figures', [(1, 0), (3, 1)])
 def test_far0d_log_is_written_for_single_frequency(tmp_path, nfreq, figures):
     fs, cs = small_box()
@@ -199,6 +222,29 @@ def test_near2d_phase_is_not_clipped(tmp_path):
     assert np.allclose(phase, (want + 180) % 360 - 180)     # 横軸 = Z。以前は負の位相が 0 になった
     assert phase.min() < -90
     assert 'Y = 0[m]' in plt.figure(plt.get_fignums()[0]).axes[0].get_title()
+
+
+def test_near2d_values_over_scale_are_filled(tmp_path):
+    z, args, index = near_args()
+    p = setup_post(tmp_path, 'plotnear2d = EX y 0\nnear2dscale = 0 0.5\nnear2dzoom = 0\n', source=1)
+    p.update(index)
+    p['n2dobj'] = 0
+    post.plot_near2d.plot(p, *args, None)       # 成分の大文字、値の足りない zoom も C 版と同じに扱う
+    fig = plt.figure(plt.get_fignums()[0])
+    fig.canvas.draw()
+    ax = fig.axes[0]
+    x, y = (int(v) for v in ax.transAxes.transform((0.5, 0.5)))
+    rgb = np.asarray(fig.canvas.buffer_rgba())[-y, x, :3]
+    assert tuple(rgb) != (255, 255, 255)        # 以前は最大値を超えた所が白いままだった
+
+
+def test_options_like_c(tmp_path):
+    p = setup_post(tmp_path, 'matchingloss = 2\nfar1dnorm = 3\nplotnear1d = EX X 0 0\nplotcoupling = 1\n')
+    assert (p['mloss'], p['f1dnorm'], p['n1dcompo'], p['f2dobj']) == (1, 1, ['Ex'], 0.5)
+    # 観測点が無ければ結合度は描かない (以前は例外で、後の出力も無くなった)
+    post.plot_fchar.plot(p, F1, F1, np.ones((1, 3)), np.ones((1, 3)) / 2, np.ones((3, 1, 2)), np.zeros((0, 3)),
+                         np.zeros((1, 0, 3)), None, None)
+    assert axes() == []
 
 
 # 1 : 直方体の 12 辺と給電点、2 : 1 セルの直方体にある Ex, Ey, Ez が 4 本ずつ

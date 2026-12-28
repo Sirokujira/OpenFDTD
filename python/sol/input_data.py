@@ -38,7 +38,7 @@ def read(fn, Parm):
     Parm['abc']        = [0] * 4
     Parm['pbc']        = [0] * 3
     Parm['prop']       = 0
-    Parm['solver']     = [1000, 50, 1e-3]
+    Parm['solver']     = [3000, 50, 1e-3]
     Parm['dt']         = 0
     Parm['tw']         = 0
     Parm['plot3dgeom'] = 0 
@@ -51,7 +51,8 @@ def read(fn, Parm):
     Freq2 = None
 
     # 予め全体を読み込む
-    with open(fn, 'rt', encoding='utf-8') as fp:
+    # (UTF-8以外の文字は題名とコメントにしか現れないので読み替える)
+    with open(fn, 'rt', encoding='utf-8', errors='replace') as fp:
         header = fp.readline()
         tlines = fp.readlines()
 
@@ -70,22 +71,25 @@ def read(fn, Parm):
     ninductor = 0
     npoint = 0
     for tline in tlines:
-        if   tline.lstrip().startswith('material = '):
+        d = tline.split()
+        if (len(d) > 0) and (d[0] == 'end'):
+            break
+        elif (len(d) < 3) or (d[1] != '='):
+            continue
+        elif d[0] == 'material':
             nmaterial += 1
-        elif tline.lstrip().startswith('geometry = '):
+        elif d[0] == 'geometry':
             ngeometry += 1
-        elif tline.lstrip().startswith('feed = '):
+        elif d[0] == 'feed':
             nfeed += 1
-        elif tline.lstrip().startswith('load = '):
-            d = tline.strip().split()
-            if len(d) > 7:
-                if (d[6] == 'R') or (d[6] == 'C'):
-                    # RとCは等価な物性値を持つ物体と考える
-                    nmaterial += 1
-                    ngeometry += 1
-                elif d[6] == 'L':
-                    ninductor += 1
-        elif tline.lstrip().startswith('point = '):
+        elif (d[0] == 'load') and (len(d) > 7) and (float(d[7]) > 0):
+            if d[6][0].upper() in 'RC':
+                # RとCは等価な物性値を持つ物体と考える
+                nmaterial += 1
+                ngeometry += 1
+            elif d[6][0].upper() == 'L':
+                ninductor += 1
+        elif d[0] == 'point':
             npoint += 1
 
     # 観測点1+/1-を追加
@@ -151,7 +155,7 @@ def read(fn, Parm):
 
         # キーワードによる場合分け
         if key == "title":
-            Parm['title'] = tline[len("title = "):].rstrip()  #;print(Parm['title'])
+            Parm['title'] = tline.split('=', 1)[1].strip()  #;print(Parm['title'])
         elif key == 'xmesh':
             Nx, Xn = _makemesh(p)
         elif key == 'ymesh':
@@ -161,38 +165,37 @@ def read(fn, Parm):
         elif key == 'material':
             if (len(p) > 4):
                 #print(p)
-                iMaterial[nmaterial] = int(p[0])
+                iMaterial[nmaterial] = 2 if p[0] == '2' else 1  # 1と2以外は真空 (C版と同じ)
+                fMaterial[nmaterial, 0:4] = [1, 0, 1, 0]
                 if   p[0] == '1':  # 通常媒質
                     fMaterial[nmaterial, 0] = float(p[1])
                     fMaterial[nmaterial, 1] = float(p[2])
                     fMaterial[nmaterial, 2] = float(p[3])
                     fMaterial[nmaterial, 3] = float(p[4])
                 elif p[0] == '2':  # 分散性媒質
-                    fMaterial[nmaterial, 0] = 1
-                    fMaterial[nmaterial, 1] = 0
-                    fMaterial[nmaterial, 2] = 1
-                    fMaterial[nmaterial, 3] = 0
                     fMaterial[nmaterial, 4:8] = [float(pos) for pos in p[1:5]]
+                epsr, esgm, amur, msgm, einf = fMaterial[nmaterial, 0:5]
+                if (epsr <= 0) or (esgm < 0) or (amur <= 0) or (msgm < 0) or ((p[0] == '2') and (einf <= 0)):
+                    print(errmsg % (key, iline))
+                    ierr = 1
                 nmaterial += 1
             else:
                 print(errmsg % (key, iline))
                 ierr = 1
         elif key == 'geometry':
-            if (len(p) > 7):
-                if len(p) == 8:
-                    p += [0] * 2  # 座標データが6個のときは2個ダミーを加える
+            ng = 8 if (len(p) > 1) and (int(p[1]) > 30) else 6  # 座標データの数
+            if len(p) >= 2 + ng:
                 iGeometry[ngeometry, :] = [int(p[0]), int(p[1])]
                 if int(p[1]) not in _SHAPES:
                     print("*** invalid geometry shape %s : line %d" % (p[1], iline))
                     ierr = 1
-                fGeometry[ngeometry, :] = [float(pos) for pos in p[2:10]]
+                fGeometry[ngeometry, 0:ng] = [float(pos) for pos in p[2:2 + ng]]
                 ngeometry += 1
             else:
                 print(errmsg % (key, iline))
                 ierr = 1
         elif key== "feed":
             if len(p) > 6:
-                Parm['source'] = 0
                 iFeed[nfeed, 0] = ['X', 'Y', 'Z'].index(p[0].upper())
                 fFeed[nfeed, 0:3] = [float(p[1]), float(p[2]), float(p[3])]
                 fFeed[nfeed, 3:5] = [float(p[4]), float(p[5])]
@@ -224,8 +227,11 @@ def read(fn, Parm):
             if len(p) > 5:
                 idir = ['X', 'Y', 'Z'].index(p[0].upper())  # 0/1/2
                 pos = [float(p[1]), float(p[2]), float(p[3])]  # (X,Y,Z)
-                RCL = p[4]  # 'R'/'C'/'L'
+                RCL = p[4][0].upper()  # 'R'/'C'/'L'
                 zload = float(p[5])
+                if RCL not in 'RCL':
+                    print(errmsg % (key, iline))
+                    ierr = 1
                 if ((RCL == 'R') or (RCL == 'C')) and (zload > 0):
                     # R,Cのときは等価な電気定数を持つ物体に置き換える(形状番号=90...95)
                     # その他のデータは後で代入する
@@ -268,9 +274,11 @@ def read(fn, Parm):
                     Freq1 = np.empty(fdiv + 1, np.float64)
                     for i in range(fdiv + 1):
                         Freq1[i] = f0 + (i * df)
-            else:
+                else:
+                    print(errmsg % (key, iline))
+                    ierr = 1
+            else:  # C版と同じく、その行がないものとして続ける
                 print(errmsg % (key, iline))
-                ierr = 1
         elif key == "frequency2":
             if len(p) > 2:
                 [f0, f1, fdiv] = [float(p[0]), float(p[1]), int(p[2])]
@@ -279,9 +287,11 @@ def read(fn, Parm):
                     Freq2 = np.empty(fdiv + 1, np.float64)
                     for i in range(fdiv + 1):
                         Freq2[i] = f0 + (i * df)
+                else:
+                    print(errmsg % (key, iline))
+                    ierr = 1
             else:
                 print(errmsg % (key, iline))
-                ierr = 1
         elif key == "solver":
             if len(p) > 2:
                 Parm['solver'] = [int(p[0]), int(p[1]), float(p[2])]
@@ -290,7 +300,6 @@ def read(fn, Parm):
                     Parm['solver'][0] = (Parm['solver'][0] // Parm['solver'][1] + 1) * Parm['solver'][1]
             else:
                 print(errmsg % (key, iline))
-                ierr = 1
         elif key == "timestep":
             Parm['dt'] = float(p[0])
         elif key == "pulsewidth":

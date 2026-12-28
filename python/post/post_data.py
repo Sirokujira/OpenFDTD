@@ -37,8 +37,8 @@ def read(fn):
         'f2d'        : [0, 0, 0], \
         'f2dcompo'   : [1, 0, 0, 0, 0, 0, 0], \
         'f2ddb'      : 1, \
-        'f2dscale'   : [0, 0, 30], \
-        'f2dobj'     : 0, \
+        'f2dscale'   : [0, 0, 0], \
+        'f2dobj'     : 0.5, \
 
         'n1dcompo'   : [], \
         'n1ddir'     : [], \
@@ -73,7 +73,7 @@ def read(fn):
     #print(Post)
 
     # 予め全体を読み込む(UTF-8)
-    with open(fn, encoding='utf-8') as fp:
+    with open(fn, encoding='utf-8', errors='replace') as fp:
         header = fp.readline()
         tlines = fp.readlines()
 
@@ -188,13 +188,13 @@ def read(fn):
         elif key == 'far2dscale':
             if len(p) > 1:
                 Post['f2dscale'][0] = 1
-                Post['f2dscale'][1:3] = [float(p[0]), float(p[1])]  # dB only
+                Post['f2dscale'][1:3] = [float(p[0]), float(p[1])]
         elif key == 'far2dobj':
-            Post['f2dobj'] = float(p[0])  # not used
+            Post['f2dobj'] = float(p[0])
         # 近傍界線上(2D)
         elif key == 'plotnear1d':
             if len(p) > 3:
-                Post['n1dcompo'].append(p[0])  # string : 'E'...
+                Post['n1dcompo'].append(p[0][:1] + p[0][1:].lower())  # string : 'E'...
                 Post['n1ddir'].append(['X', 'Y', 'Z'].index(p[1].upper()))
                 Post['n1dpos'].append([float(p[2]), float(p[3])])
         elif key == 'near1ddb':
@@ -210,7 +210,7 @@ def read(fn):
         # 近傍界面上(2D)
         elif key == 'plotnear2d':
             if len(p) > 2:
-                Post['n2dcompo'].append(p[0])  # string : 'E'...
+                Post['n2dcompo'].append(p[0][:1] + p[0][1:].lower())  # string : 'E'...
                 Post['n2ddir'].append(['X', 'Y', 'Z'].index(p[1].upper()))
                 Post['n2dpos'].append(float(p[2]))
         elif key == 'near2ddim':
@@ -234,12 +234,18 @@ def read(fn):
         elif key == 'near2dnoinc':
             Post['n2dnoinc'] = int(p[0])
         elif key == 'near2dzoom':
-            Post['n2dzoom'][0] = 1
             if len(p) > 3:
+                Post['n2dzoom'][0] = 1
                 Post['n2dzoom'][1] = min(float(p[0]), float(p[1]))
                 Post['n2dzoom'][2] = max(float(p[0]), float(p[1]))
                 Post['n2dzoom'][3] = min(float(p[2]), float(p[3]))
                 Post['n2dzoom'][4] = max(float(p[2]), float(p[3]))
+
+    # 0以外は1とみなす (C版と同じ)
+    for key in ('mloss', 'f1ddb', 'f1dnorm', 'f2ddb', 'n1ddb', 'n1dnoinc', 'n2ddb', 'n2dnoinc'):
+        Post[key] = int(Post[key] != 0)
+    for key in ('f1dcompo', 'f2dcompo'):
+        Post[key] = [int(m != 0) for m in Post[key]]
 
     return Post
 

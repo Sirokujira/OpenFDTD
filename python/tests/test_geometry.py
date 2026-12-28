@@ -100,9 +100,16 @@ def test_lines(clib, shape):
     clib.geomlines(1, *args, cg.ctypes.data, cm.ctypes.data, EPS)
 
     if shape in (2, 11, 12, 13, 51, 52, 53):
-        # 円の分割数が違う (C 版 72、Python 版 36) ので、頂点が C 版の頂点に含まれることを見る
+        # 円の分割数が違う (C 版 72、Python 版 36) ので、Python 版の線分の両端が、
+        # C 版では 1 本または続いた 2 本の線分で結ばれていることを見る
         for m in range(2, 8):
             py, c = gline[mline == m].reshape(-1, 3), cg[cm == m].reshape(-1, 3)
+            node = [int(np.argmax(np.abs(c - v).max(axis=1) < 1e-9)) for v in np.concatenate((c, py))]
+            near = np.eye(len(c), dtype=int)
+            for a, b in zip(node[0:len(c):2], node[1:len(c):2]):
+                near[a, b] = near[b, a] = 1
+            near = near @ near
+            assert all(near[a, b] for a, b in zip(node[len(c)::2], node[len(c) + 1::2]))
             assert len(py) > 0
             assert max(np.abs(c - v).max(axis=1).min() for v in py) < 1e-9
             assert np.allclose(py.min(axis=0), c.min(axis=0)) and np.allclose(py.max(axis=0), c.max(axis=0))

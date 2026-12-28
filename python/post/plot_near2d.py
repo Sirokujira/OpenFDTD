@@ -195,8 +195,8 @@ def plot(Post, fPlanewave, Xn, Yn, Zn, Freq2, cEx, cEy, cEz, cHx, cHy, cHz, Ni, 
                 print('*** constant data : %s = %e\n' % (compo, fmin))
                 continue
 
-            # 下限=最小値 (振幅のみ。位相に掛けると負の位相が消える)
-            f[:, :, icmp[0]] = np.maximum(f[:, :, icmp[0]], fmin)
+            # 範囲外は両端の色で塗る (振幅のみ。位相に掛けると負の位相が消える)
+            f[:, :, icmp[0]] = np.clip(f[:, :, icmp[0]], fmin, fmax)
 
             # plot, m = 0/1 : amplitude/phase
             for m in range(len(icmp)):
