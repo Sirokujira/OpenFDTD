@@ -356,57 +356,57 @@ def output(filename):
     
     # 物性値
     for m in _m:
-        fp.write('material = %d %g %g %g %g\n' % (m[0], m[1], m[2], m[3], m[4]))
+        fp.write('material = %d %.12g %.12g %.12g %.12g\n' % (m[0], m[1], m[2], m[3], m[4]))
 
     # 物体形状
     for g in _g:
         fp.write('geometry = %d %d' % (int(g[0]), int(g[1])))
         for s in g[2:]:
-            fp.write(' %g' % s)
+            fp.write(' %.12g' % s)
         fp.write('\n')
 
     # 給電点
     for feed in _feed:
-        fp.write('feed = %s %g %g %g %g %g %g\n' %
+        fp.write('feed = %s %.12g %.12g %.12g %.12g %.12g %.12g\n' %
             (feed[0], feed[1], feed[2], feed[3], feed[4], feed[5], feed[6]))
 
     # 平面波入射
     if _planewave != None:
-        fp.write('planewave = %g %g %d\n' % (_planewave[0], _planewave[1], int(_planewave[2])))
+        fp.write('planewave = %.12g %.12g %d\n' % (_planewave[0], _planewave[1], int(_planewave[2])))
 
     # 負荷
     for load in _load:
-        fp.write('load = %s %g %g %g %s %g\n' %
+        fp.write('load = %s %.12g %.12g %.12g %s %.12g\n' %
             (load[0], load[1], load[2], load[3], load[4], load[5]))
 
     # 観測点
     for point in _point:
-        fp.write('point = %s %g %g %g %s\n' %
+        fp.write('point = %s %.12g %.12g %.12g %s\n' %
             (point[0], point[1], point[2], point[3], point[4]))
 
     # その他
     if _rfeed != None:
-        fp.write('rfeed = %g\n' % _rfeed)
+        fp.write('rfeed = %.12g\n' % _rfeed)
     if _pulsewidth != None:
-        fp.write('pulsewidth = %g\n' % _pulsewidth)
+        fp.write('pulsewidth = %.12g\n' % _pulsewidth)
     if _timestep != None:
-        fp.write('timestep = %g\n' % _timestep)
+        fp.write('timestep = %.12g\n' % _timestep)
     
     # PML/PBC
     if _abc != None:
-        fp.write('abc = 1 %d %g %g\n' % (_abc[1], _abc[2], _abc[3]))
+        fp.write('abc = 1 %d %.12g %.12g\n' % (_abc[1], _abc[2], _abc[3]))
     if _pbc != None:
         fp.write('pbc = %d %d %d\n' % (_pbc[0], _pbc[1], _pbc[2]))
     
     # 周波数
     if _freq1 != None:
-        fp.write('frequency1 = %g %g %d\n' % (_freq1[0], _freq1[1], int(_freq1[2])))
+        fp.write('frequency1 = %.12g %.12g %d\n' % (_freq1[0], _freq1[1], int(_freq1[2])))
     if _freq2 != None:
-        fp.write('frequency2 = %g %g %d\n' % (_freq2[0], _freq2[1], int(_freq2[2])))
+        fp.write('frequency2 = %.12g %.12g %d\n' % (_freq2[0], _freq2[1], int(_freq2[2])))
 
     # 計算条件
     if _solver != None:
-        fp.write('solver = %d %d %g\n' % (int(_solver[0]), int(_solver[1]), _solver[2]))
+        fp.write('solver = %d %d %.12g\n' % (int(_solver[0]), int(_solver[1]), _solver[2]))
 
     # === ポスト処理 ===
 
@@ -430,37 +430,37 @@ def output(filename):
     if _plotzin != None:
         fp.write('plotzin = %d' % _plotzin[0])
         if _plotzin[0] == 2:
-            fp.write(' %g %g %d' % (_plotzin[1], _plotzin[2], int(_plotzin[3])))
+            fp.write(' %.12g %.12g %d' % (_plotzin[1], _plotzin[2], int(_plotzin[3])))
         fp.write('\n')
 
     if _plotyin != None:
         fp.write('plotyin = %d' % _plotyin[0])
         if _plotyin[0] == 2:
-            fp.write(' %g %g %d' % (_plotyin[1], _plotyin[2], int(_plotyin[3])))
+            fp.write(' %.12g %.12g %d' % (_plotyin[1], _plotyin[2], int(_plotyin[3])))
         fp.write('\n')
 
     if _plotref != None:
         fp.write('plotref = %d' % _plotref[0])
         if _plotref[0] == 2:
-            fp.write(' %g %g %d' % (_plotref[1], _plotref[2], int(_plotref[3])))
+            fp.write(' %.12g %.12g %d' % (_plotref[1], _plotref[2], int(_plotref[3])))
         fp.write('\n')
 
     if _plotspara != None:
         fp.write('plotspara = %d' % _plotspara[0])
         if _plotspara[0] == 2:
-            fp.write(' %g %g %d' % (_plotspara[1], _plotspara[2], int(_plotspara[3])))
+            fp.write(' %.12g %.12g %d' % (_plotspara[1], _plotspara[2], int(_plotspara[3])))
         fp.write('\n')
 
     if _plotcoupling != None:
         fp.write('plotcoupling = %d' % _plotcoupling[0])
         if _plotcoupling[0] == 2:
-            fp.write(' %g %g %d' % (_plotcoupling[1], _plotcoupling[2], int(_plotcoupling[3])))
+            fp.write(' %.12g %.12g %d' % (_plotcoupling[1], _plotcoupling[2], int(_plotcoupling[3])))
         fp.write('\n')
 
     if _plotfar0d != None:
-        fp.write('plotfar0d = %d %g %g' % (_plotfar0d[0], _plotfar0d[1], _plotfar0d[2]))
+        fp.write('plotfar0d = %.12g %.12g %d' % (_plotfar0d[0], _plotfar0d[1], int(_plotfar0d[2])))
         if _plotfar0d[2] == 2:
-            fp.write(' %g %g %d' % (_plotfar0d[3], _plotfar0d[4], int(_plotfar0d[5])))
+            fp.write(' %.12g %.12g %d' % (_plotfar0d[3], _plotfar0d[4], int(_plotfar0d[5])))
         fp.write('\n')
 
     if _freqdiv != None:
@@ -470,8 +470,8 @@ def output(filename):
     
     for p in _plotfar1d:
         fp.write('plotfar1d = %s %d' % (p[0], int(p[1])))
-        if p[2] != 0:
-            fp.write(' %g' % p[2])
+        if p[0].upper() in ('V', 'H'):  # 固定角は必須 (0 度でも書く)
+            fp.write(' %.12g' % p[2])
         fp.write('\n')
 
     if _far1dstyle != None:
@@ -487,7 +487,7 @@ def output(filename):
         fp.write('far1dnorm = %d\n' % _far1dnorm)
 
     if _far1dscale != None:
-        fp.write('far1dscale = %g %g %d\n' % (_far1dscale[0], _far1dscale[1], int(_far1dscale[2])))
+        fp.write('far1dscale = %.12g %.12g %d\n' % (_far1dscale[0], _far1dscale[1], int(_far1dscale[2])))
 
     # 遠方界2D
 
@@ -502,15 +502,15 @@ def output(filename):
         fp.write('far2ddb = %d\n' % _far2ddb)
 
     if _far2dscale != None:
-        fp.write('far2dscale = %g %g %d\n' % (_far2dscale[0], _far2dscale[1], int(_far2dscale[2])))
+        fp.write('far2dscale = %.12g %.12g\n' % (_far2dscale[0], _far2dscale[1]))
 
     if _far2dobj != None:
-        fp.write('far2dobj = %g\n' % _far2dobj)
+        fp.write('far2dobj = %.12g\n' % _far2dobj)
 
     # 近傍界1D
 
     for p in _plotnear1d:
-        fp.write('plotnear1d = %s %s %g %g\n' % (p[0], p[1], p[2], p[3]))
+        fp.write('plotnear1d = %s %s %.12g %.12g\n' % (p[0], p[1], p[2], p[3]))
 
     if _near1ddb != None:
         fp.write('near1ddb = %d\n' % _near1ddb)
@@ -519,12 +519,12 @@ def output(filename):
         fp.write('near1dnoinc = %d\n' % _near1dnoinc)
 
     if _near1dscale != None:
-        fp.write('near1dscale = %g %g %d\n' % (_near1dscale[0], _near1dscale[1], int(_near1dscale[2])))
+        fp.write('near1dscale = %.12g %.12g %d\n' % (_near1dscale[0], _near1dscale[1], int(_near1dscale[2])))
 
     # 近傍界2D
 
     for p in _plotnear2d:
-        fp.write('plotnear2d = %s %s %g\n' % (p[0], p[1], p[2]))
+        fp.write('plotnear2d = %s %s %.12g\n' % (p[0], p[1], p[2]))
 
     if _near2ddim != None:
         fp.write('near2ddim = %d %d\n' % (_near2ddim[0], _near2ddim[1]))
@@ -536,7 +536,7 @@ def output(filename):
         fp.write('near2ddb = %d\n' % _near2ddb)
 
     if _near2dscale != None:
-        fp.write('near2dscale = %g %g\n' % (_near2dscale[0], _near2dscale[1]))
+        fp.write('near2dscale = %.12g %.12g\n' % (_near2dscale[0], _near2dscale[1]))
 
     if _near2dcontour != None:
         fp.write('near2dcontour = %d\n' % _near2dcontour)
@@ -548,7 +548,7 @@ def output(filename):
         fp.write('near2dnoinc = %d\n' % _near2dnoinc)
 
     if _near2dzoom != None:
-        fp.write('near2dzoom = %g %g %g %g\n' % (_near2dzoom[0], _near2dzoom[1], _near2dzoom[2], _near2dzoom[3]))
+        fp.write('near2dzoom = %.12g %.12g %.12g %.12g\n' % (_near2dzoom[0], _near2dzoom[1], _near2dzoom[2], _near2dzoom[3]))
 
     fp.write('end\n')
     

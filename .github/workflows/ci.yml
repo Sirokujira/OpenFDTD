@@ -95,6 +95,11 @@ jobs:
       - name: Validation test — thread count invariance
         run: sh data/sample/thread_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-thread
 
+      # datalib (.ofd を作る C API) のサンプルが、手書きの同じ問題の .ofd と同じ結果に
+      # なること (data/sample/datalib_check.sh)
+      - name: Validation test — datalib samples
+        run: sh data/sample/datalib_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-datalib
+
       # 熱解析レイヤ : 発熱密度がセル毎の材料を参照していることの検証
       - name: Validation test — thermal per-cell material
         run: sh data/sample/thermal_material_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-thermal
@@ -248,6 +253,11 @@ jobs:
       # 並列ループのデータ競合を検出する。data/sample/thread_check.sh)
       - name: Validation test — thread count invariance
         run: sh data/sample/thread_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-thread
+
+      # datalib (.ofd を作る C API) のサンプルが、手書きの同じ問題の .ofd と同じ結果に
+      # なること (data/sample/datalib_check.sh)
+      - name: Validation test — datalib samples
+        run: sh data/sample/datalib_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-datalib
 
       # 熱解析レイヤ : 発熱密度がセル毎の材料を参照していることの検証
       - name: Validation test — thermal per-cell material
@@ -424,6 +434,12 @@ jobs:
       - name: Validation test — thread count invariance
         shell: bash
         run: sh data/sample/thread_check.sh "$GITHUB_WORKSPACE/bin/ofd.exe" /tmp/smoke-thread
+
+      # datalib (.ofd を作る C API) のサンプルが、手書きの同じ問題の .ofd と同じ結果に
+      # なること (data/sample/datalib_check.sh)
+      - name: Validation test — datalib samples
+        shell: bash
+        run: sh data/sample/datalib_check.sh "$GITHUB_WORKSPACE/bin/ofd.exe" /tmp/smoke-datalib
 
       - name: Upload binaries (artifact)
         uses: actions/upload-artifact@v4
@@ -628,6 +644,45 @@ jobs:
             /tmp/mpi-tpa/*.log
             /tmp/mpi-thermal/*.log
           if-no-files-found: ignore
+
+  # ------------------------------------------------------------------
+  # Python 版 (python/)。C 版とは別に書かれた実装なので、同じ .ofd を両方で
+  # 解いて比べると、片方だけの誤りが食い違いとして見つかる。
+  # GPU 版 (python/sol_cuda/) は、ランナーに GPU が無いので numba.cuda の
+  # 代用層で走らせて CPU 版と比べる。
+  # ------------------------------------------------------------------
+  test-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libhdf5-dev openmpi-bin libopenmpi-dev
+          pip install -r python/requirements.txt pytest
+
+      - name: Build ofd (C, reference)
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DWITH_CUDA=OFF -DWITH_MPI=OFF -DWITH_TESTS=OFF
+          cmake --build build -j"$(nproc)"
+
+      - name: Unit tests (pytest)
+        run: cd python && python -m pytest
+
+      - name: Validation test — Python vs C (all physics, 2 processes, post)
+        env:
+          MPIEXEC: mpiexec --oversubscribe
+        run: python python/tests/compare_c.py bin/ofd "$RUNNER_TEMP/compare-c"
+
+      - name: Validation test — GPU kernels on the emulation layer (no GPU)
+        env:
+          MPIEXEC: mpiexec --oversubscribe
+        run: python python/tests/gpu_emu_check.py "$RUNNER_TEMP/gpu-emu"
 
   # CUDA 版 (ofd_cuda) と CUDA+MPI 版 (ofd_cuda_mpi) のビルド検証。
   # ランナーに GPU は無いが、

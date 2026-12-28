@@ -116,7 +116,7 @@ def main(argv):
         (Nx, Ny, Nz, Xn, Yn, Zn,
         iMaterial, fMaterial, iGeometry, fGeometry, iFeed, fFeed,
         iPoint, fPoint, iInductor, fInductor, Freq1, Freq2) \
-        = sol.input_data.read(ofd_in, Parm)
+        = _read(ofd_in, Parm)
 
     # 物体形状の線分を作成する (図形出力用)
     if io:
@@ -125,6 +125,7 @@ def main(argv):
     # 物体形状を図形出力して終了する
     if io and (Parm['plot3dgeom'] == 1):
         sol.plot3d_geom.shape(Parm, Nx, Ny, Nz, Xn, Yn, Zn, iFeed, gline, mline)
+        _show_and_exit(Parm)
 
     # (MPI) broadcast
     if Parm['comm_size'] > 1:
@@ -150,7 +151,7 @@ def main(argv):
     # 平面波入射データ
     fPlanewave = np.zeros(15, 'f8')
     if Parm['source'] == 1:
-        sol.input_setup.planewave(Parm, Xn, Yn, Zn, Freq2, fPlanewave)
+        sol.input_setup.planewave(Parm, Xn, Yn, Zn, (Freq2 if len(Freq2) > 0 else Freq1), fPlanewave)
 
     # 電磁界配列計算用の係数
     iMin, iMax, jMin, jMax, kMin, kMax, Ni, Nj, Nk, N0, NN, Ipx, Ipy, Ipz \
@@ -178,8 +179,12 @@ def main(argv):
 
     # Yee電界点を図形出力して終了する（時間がかかる）
     if io and (Parm['plot3dgeom'] == 2):
+        if Parm['comm_size'] > 1:  # 各プロセスは自分の領域の配列しか持たない
+            print('*** plot3dgeom = 2 needs a single process', file=sys.stderr, flush=True)
+            MPI.COMM_WORLD.Abort(1)
         sol.plot3d_geom.cell(Parm, Nx, Ny, Nz, Xn, Yn, Zn,
             iEx, iEy, iEz, Ni, Nj, Nk, N0)
+        _show_and_exit(Parm)
 
     # 経過表示 (2)
     if io:
@@ -265,6 +270,23 @@ def main(argv):
     if io and prompt:
         input()
 
+# (private) 図形を表示して、計算せずに終わる
+def _show_and_exit(Parm):
+    sol.plot3d_geom.show()
+    if Parm['comm_size'] > 1:
+        MPI.COMM_WORLD.Abort(0)  # 他のプロセスは通信で待っている
+    sys.exit()
+
+# (private) 入力データを読む。誤りがあれば終了コード 1 で終わる
+def _read(ofd_in, Parm):
+    try:
+        return sol.input_data.read(ofd_in, Parm)
+    except (ValueError, OSError) as e:
+        print(e, file=sys.stderr, flush=True)
+        if Parm['comm_size'] > 1:
+            MPI.COMM_WORLD.Abort(1)  # 他のプロセスは broadcast で待っている
+        sys.exit(1)
+
 # (private) 引数処理
 def _args(argv, version):
 
@@ -290,8 +312,6 @@ def _args(argv, version):
             thread = int(argv[i + 1])
             i += 2
         elif arg == '-p':
-            Npx = int(argv[i + 1])
-            Npy = int(argv[i + 2])
             Npx = int(argv[i + 1])
             Npy = int(argv[i + 2])
             Npz = int(argv[i + 3])
@@ -323,6 +343,14 @@ def _args(argv, version):
 
     return GPU, VECTOR, thread, Npx, Npy, Npz, f_dtype, prompt, ofd_in
 
+# (private) 例外で終わるとき、通信で待っている他のプロセスも終わらせる
+def _abort_all(*exc):
+    sys.__excepthook__(*exc)
+    sys.stderr.flush()
+    if MPI.COMM_WORLD.Get_size() > 1:
+        MPI.COMM_WORLD.Abort(1)
+
 # enyry point
 if __name__ == "__main__":
+    sys.excepthook = _abort_all
     main(sys.argv)

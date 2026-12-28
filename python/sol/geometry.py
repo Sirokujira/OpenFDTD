@@ -362,7 +362,8 @@ def boundingbox(s, p):
 
 # 点(x,y,z)は物体形状(s,p)の内部または境界上にあるか
 # eps : 計算対象の大きさより十分距離
-@jit(cache=True, nopython=True)
+# error_model='numpy' : 大きさ 0 の断面 (円錐の先端など) の 0 除算を、C版と同じく「外」とする
+@jit(cache=True, nopython=True, error_model='numpy')
 def inside(x, y, z, s, p, eps):
 
     zero = 1e-6
@@ -447,8 +448,8 @@ def inside(x, y, z, s, p, eps):
         hy = h1y + f * (h2y - h1y)
         hz = h1z + f * (h2z - h1z)
         if (x - x1) * (x - x2) < eps2 and \
-            abs(y - y0) < hy + eps and \
-            abs(z - z0) < hz + eps:
+            abs(y - y0) < hy * (1 + zero) and \
+            abs(z - z0) < hz * (1 + zero):
             return True
     elif s == 42:
         # Y-pyramid
@@ -460,8 +461,8 @@ def inside(x, y, z, s, p, eps):
         hz = h1z + f * (h2z - h1z)
         hx = h1x + f * (h2x - h1x)
         if (y - y1) * (y - y2) < eps2 and \
-            abs(z - z0) < hz + eps and \
-            abs(x - x0) < hx + eps:
+            abs(z - z0) < hz * (1 + zero) and \
+            abs(x - x0) < hx * (1 + zero):
             return True
     elif s == 43:
         # Z-pyramid
@@ -473,8 +474,8 @@ def inside(x, y, z, s, p, eps):
         hx = h1x + f * (h2x - h1x)
         hy = h1y + f * (h2y - h1y)
         if (z - z1) * (z - z2) < eps2 and \
-            abs(x - x0) < hx + eps and \
-            abs(y - y0) < hy + eps:
+            abs(x - x0) < hx * (1 + zero) and \
+            abs(y - y0) < hy * (1 + zero):
             return True
 
     # cone

@@ -37,8 +37,8 @@ def read(fn):
         'f2d'        : [0, 0, 0], \
         'f2dcompo'   : [1, 0, 0, 0, 0, 0, 0], \
         'f2ddb'      : 1, \
-        'f2dscale'   : [0, 0, 30], \
-        'f2dobj'     : 0, \
+        'f2dscale'   : [0, 0, 0], \
+        'f2dobj'     : 0.5, \
 
         'n1dcompo'   : [], \
         'n1ddir'     : [], \
@@ -73,19 +73,17 @@ def read(fn):
     #print(Post)
 
     # 予め全体を読み込む(UTF-8)
-    with open(fn, encoding='utf-8') as fp:
+    with open(fn, encoding='utf-8', errors='replace') as fp:
         header = fp.readline()
         tlines = fp.readlines()
 
     # ヘッダー処理
     d = header.strip().split()
     if (len(d) < 3) or (d[0] != 'OpenFDTD'):
-        print('*** Not OpenFDTD data : %s' % fn)
-        return
+        raise ValueError('*** Not OpenFDTD data : %s' % fn)
     version = (100 * int(d[1])) + int(d[2])
     if version < 400:
-        print('*** version of data is old : %s.%s < 4.0' % (d[1], d[2]))
-        return
+        raise ValueError('*** version of data is old : %s.%s < 4.0' % (d[1], d[2]))
 
     # データ本体
     iline = 1
@@ -97,7 +95,9 @@ def read(fn):
         d = tline.strip().split()  #;print(d)
         
         # check
-        if d[0].startswith('#'):  # コメント行は飛ばす
+        if len(d) == 0:  # 空行は飛ばす
+            continue
+        elif d[0].startswith('#'):  # コメント行は飛ばす
             continue
         elif (d[0] == 'end'):  # end行で終了
             break
@@ -154,7 +154,7 @@ def read(fn):
         # 遠方界面内(2D)
         elif key == 'plotfar1d':
             if len(p) > 1:
-                Post['f1ddir'].append(p[0])  # string
+                Post['f1ddir'].append(p[0].upper())  # string
                 Post['f1ddiv'].append(int(p[1]))
                 if len(p) > 2:
                     Post['f1dangle'].append(float(p[2]))
@@ -188,14 +188,14 @@ def read(fn):
         elif key == 'far2dscale':
             if len(p) > 1:
                 Post['f2dscale'][0] = 1
-                Post['f2dscale'][1:3] = [float(p[0]), float(p[1])]  # dB only
+                Post['f2dscale'][1:3] = [float(p[0]), float(p[1])]
         elif key == 'far2dobj':
-            Post['f2dobj'] = float(p[0])  # not used
+            Post['f2dobj'] = float(p[0])
         # 近傍界線上(2D)
         elif key == 'plotnear1d':
             if len(p) > 3:
-                Post['n1dcompo'].append(p[0])  # string : 'E'...
-                Post['n1ddir'].append(['X', 'Y', 'Z'].index(p[1]))
+                Post['n1dcompo'].append(p[0][:1] + p[0][1:].lower())  # string : 'E'...
+                Post['n1ddir'].append(['X', 'Y', 'Z'].index(p[1].upper()))
                 Post['n1dpos'].append([float(p[2]), float(p[3])])
         elif key == 'near1ddb':
             Post['n1ddb'] = int(p[0])
@@ -210,8 +210,8 @@ def read(fn):
         # 近傍界面上(2D)
         elif key == 'plotnear2d':
             if len(p) > 2:
-                Post['n2dcompo'].append(p[0])  # string : 'E'...
-                Post['n2ddir'].append(['X', 'Y', 'Z'].index(p[1]))
+                Post['n2dcompo'].append(p[0][:1] + p[0][1:].lower())  # string : 'E'...
+                Post['n2ddir'].append(['X', 'Y', 'Z'].index(p[1].upper()))
                 Post['n2dpos'].append(float(p[2]))
         elif key == 'near2ddim':
             if len(p) > 1:
@@ -221,11 +221,12 @@ def read(fn):
         elif key == 'near2ddb':
             Post['n2ddb'] = int(p[0])
         elif key == 'near2dscale':
-            if len(p) > 2:
+            if len(p) > 1:
                 Post['n2dscale'][0] = 1
                 Post['n2dscale'][1] = min(float(p[0]), float(p[1]))
                 Post['n2dscale'][2] = max(float(p[0]), float(p[1]))
-                Post['n2dscale'][3] = int(p[2])
+                if len(p) > 2:  # 分割数は省略できる (C版の書式は min max の 2 つ)
+                    Post['n2dscale'][3] = int(p[2])
         elif key == 'near2dcontour':
             Post['n2dcontour'] = int(p[0])
         elif key == 'near2dobj':
@@ -233,12 +234,18 @@ def read(fn):
         elif key == 'near2dnoinc':
             Post['n2dnoinc'] = int(p[0])
         elif key == 'near2dzoom':
-            Post['n2dzoom'][0] = 1
             if len(p) > 3:
+                Post['n2dzoom'][0] = 1
                 Post['n2dzoom'][1] = min(float(p[0]), float(p[1]))
                 Post['n2dzoom'][2] = max(float(p[0]), float(p[1]))
                 Post['n2dzoom'][3] = min(float(p[2]), float(p[3]))
                 Post['n2dzoom'][4] = max(float(p[2]), float(p[3]))
+
+    # 0以外は1とみなす (C版と同じ)
+    for key in ('mloss', 'f1ddb', 'f1dnorm', 'f2ddb', 'n1ddb', 'n1dnoinc', 'n2ddb', 'n2dnoinc'):
+        Post[key] = int(Post[key] != 0)
+    for key in ('f1dcompo', 'f2dcompo'):
+        Post[key] = [int(m != 0) for m in Post[key]]
 
     return Post
 
@@ -247,7 +254,8 @@ def setup(Post, Freq1, Freq2):
     #print(Freq1, Freq2)
 
     # 周波数のバンド
-    freq0 = (Freq1[0] + Freq1[-1] + Freq2[0] + Freq2[-1]) / 4
+    freqs = [f for freq in (Freq1, Freq2) if len(freq) > 0 for f in (freq[0], freq[-1])]
+    freq0 = sum(freqs) / len(freqs) if len(freqs) > 0 else 0
     if   freq0 > 1e12:
         fscale = 1e-12
         funit = '[THz]'

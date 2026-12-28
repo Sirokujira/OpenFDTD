@@ -33,7 +33,11 @@ sh data/sample/slab_rt_check.sh          bin/ofd /tmp/slab-check     # 誘電体
 sh data/sample/slab_loss_check.sh        bin/ofd /tmp/slab-loss      # 発熱密度の絶対値 (損失板の吸収率 vs 解析解)
 sh data/sample/hdf5_post_check.sh        bin/ofd /tmp/h5post-check   # ofd_post -h5 が ofd.out と同じ出力
 sh data/sample/thread_check.sh          "$PWD/bin/ofd" /tmp/thread-check  # -n 1 と -n 4 でログが一致 (OpenMP の競合)
+sh data/sample/datalib_check.sh         "$PWD/bin/ofd" /tmp/datalib-check  # datalib (.ofd を作る C API) のサンプルが手書きの .ofd と同じ結果
 sh data/sample/decomp_check.sh          "$PWD/bin/ofd_mpi" /tmp/decomp-check  # MPI の分割 (x/y/z/2x2x2) で 1 プロセスと一致
+# Python 版 (pip install -r python/requirements.txt pytest)
+(cd python && python -m pytest) && python python/tests/compare_c.py bin/ofd /tmp/compare-c  # C 版と結果が一致
+(cd python && python tests/gpu_emu_check.py /tmp/pygpu-emu)  # Python の GPU カーネル (GPU 不要。代用層で走らせて CPU 版と比べる)
 # GPU カーネル (CUDA も GPU も不要。.cu を代用層で C++ としてビルドし、HDM 相当で走らせて -cpu と比べる)
 sh tests/gpu_emu/build.sh /tmp/gpu-emu && sh data/sample/gpu_emu_check.sh /tmp/gpu-emu /tmp/gpu-emu-check
 # メモリ安全 (全サンプル × ofd + ofd_post を ASan で。ビルド方法はスクリプト冒頭)
@@ -47,11 +51,13 @@ sh data/sample/asan_check.sh <asan の ofd> <asan の ofd_post> /tmp/asan-check
 
 | パス | 役割 |
 |---|---|
+| `python/` | Python 版 (numba)。C 版と別に書かれた実装。CI が同じ .ofd の結果を C 版と比べる。`tpa` / `waveamp` は非対応 (エラー) |
 | `sol/` | CPU (OpenMP) 実装。入力パース・setup・FDTD 更新・出力 |
 | `mpi/` | MPI 版の差分 (`comm*.c`, `setup_mpi.c`, `solve.c`)。他は `sol/` を共用 |
 | `cuda/`, `cuda_mpi/` | GPU カーネル (`.cu`)。`sol/` の一部と同名で対になる |
 | `post/` | 後処理 `ofd_post` (遠方界・近傍界・作図) |
 | `src/` | 各実装の `main` |
+| `datalib/` | `.ofd` を作る C API とサンプル (ソルバーとは独立。.ofd の書式を変えたら合わせる) |
 | `include/` | 共通ヘッダ (`ofd.h`, `complex.h`, `ofd_prototype.h` 等) |
 | `data/sample/` | サンプル .ofd と検証スクリプト |
 
@@ -72,13 +78,14 @@ sh data/sample/asan_check.sh <asan の ofd> <asan の ofd_post> /tmp/asan-check
 
 ## CI
 
-`.github/workflows/ci.yml` は 5 ジョブ:
+`.github/workflows/ci.yml` は 6 ジョブ:
 
 - `build-cpu` / `build-macos` (libomp) / `build-windows`
   (MSVC + Ninja + vcpkg `hdf5[core,zlib]:x64-windows-static-md` —
   szip は libaec の 429 で落ちるため使わない) — `ofd` / `ofd_post`
 - `build-mpi` — `ofd_mpi` (1/2 プロセス一致・分割不変性・解析解)
 - `build-cuda` — `ofd_cuda` / `ofd_cuda_mpi` (`-cpu` 実行 + 代用層での GPU カーネル実行で判定)
+- `test-python` — Python 版の pytest と、C 版との結果の比較 (GPU 版 `python/sol_cuda/` は代用層で実行。実機は未確認)
 
 ランナーに GPU は無いので、CUDA 版は `-cpu` 実行で物理まで判定する。
 実機 GPU 実行は 2026-08-21 に Windows (MSVC 14.36 + CUDA 13.1 + MS-MPI 10.1,

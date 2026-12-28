@@ -382,7 +382,8 @@ def gather_near3d(Parm, Freq2,
     #print(comm_size, comm_rank)
 
     if (NN <= 0) or (len(Freq2) <= 0):
-        return
+        return cEx, cEy, cEz, cHx, cHy, cHz, \
+            iMin, iMax, jMin, jMax, kMin, kMax, Ni, Nj, Nk, N0, NN
 
     g_cEx = g_cEy = g_cEz = g_cHx = g_cHy = g_cHz = None
     

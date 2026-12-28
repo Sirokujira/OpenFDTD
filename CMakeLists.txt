@@ -578,6 +578,7 @@ if (WITH_TESTS)
         ${CMAKE_SOURCE_DIR}/tests/test_ev2d.c
         ${CMAKE_SOURCE_DIR}/tests/test_ev3dlib.c
         ${CMAKE_SOURCE_DIR}/tests/test_solve.c
+        ${CMAKE_SOURCE_DIR}/tests/test_datalib.c
     )
 
     # テスト対象の実装 (グローバル状態に依存しない自己完結した翻訳単位)
@@ -658,6 +659,7 @@ if (WITH_TESTS)
         ${CMAKE_SOURCE_DIR}/sol/monitor.c
         ${CMAKE_SOURCE_DIR}/sol/plot3dGeom.c
         ${CMAKE_SOURCE_DIR}/sol/ev3d.c
+        ${CMAKE_SOURCE_DIR}/datalib/ofd_datalib.c
     )
 
     add_executable(ofd_tests ${TEST_SOURCES} ${TEST_TARGET_SOURCES})
@@ -666,13 +668,38 @@ if (WITH_TESTS)
     endif()
     target_include_directories(ofd_tests PUBLIC
         "${PROJECT_SOURCE_DIR}/include"
-        "${PROJECT_SOURCE_DIR}/tests")
+        "${PROJECT_SOURCE_DIR}/tests"
+        "${PROJECT_SOURCE_DIR}/datalib")
     target_link_libraries(ofd_tests PRIVATE ${MATH_LIB} HDF5::HDF5)
 
     # テスト名は tests/test_main.c のテーブルと対応している。
     # 1 件ずつ add_test することで、どれが落ちたか CTest の出力で分かる。
-    foreach(t complex finc utils vfeed ingeometry geomlines setupid farfield outputzin outputspara outputcoupling outputcross dispersion pml mur pbc feedload update observe setup input tpa size vector outfile alloc monitor plot3d hdf5 post postdata readhdf5 ev2d ev3dlib solve)
+    foreach(t complex finc utils vfeed ingeometry geomlines setupid farfield outputzin outputspara outputcoupling outputcross dispersion pml mur pbc feedload update observe setup input tpa size vector outfile alloc monitor plot3d hdf5 post postdata readhdf5 ev2d ev3dlib solve datalib)
         add_test(NAME ${t} COMMAND ofd_tests ${t})
+    endforeach()
+    # 同じ名前の time_series_data.h5 を書いて消すので、ctest -j でも同時に走らせない
+    set_tests_properties(hdf5 readhdf5 solve PROPERTIES RESOURCE_LOCK time_series_data.h5)
+
+    # datalib (.ofd を作る C API)。上限を超えた呼び出しは exit(1) するので、
+    # 1 件ずつ別プロセスで確かめる (名前は tests/datalib_error.c と対応)
+    add_executable(ofd_datalib_error
+        ${CMAKE_SOURCE_DIR}/tests/datalib_error.c
+        ${CMAKE_SOURCE_DIR}/datalib/ofd_datalib.c)
+    target_include_directories(ofd_datalib_error PRIVATE "${PROJECT_SOURCE_DIR}/datalib")
+    target_link_libraries(ofd_datalib_error PRIVATE ${MATH_LIB})
+    foreach(t material dispersion geometry geometry8 feed load point far1d near1d near2d
+              xsection1 ysection1 zsection1 xdivision1 ydivision1 zdivision1
+              xsection ysection zsection xdivision ydivision zdivision
+              near1d_name near2d_name mesh_x mesh_y mesh_z open)
+        add_test(NAME datalib_error_${t} COMMAND ofd_datalib_error ${t})
+    endforeach()
+
+    # datalib のサンプル (data/sample/datalib_check.sh がソルバーまで通す)
+    foreach(n 1 2 3)
+        add_executable(datalib_sample${n}
+            ${CMAKE_SOURCE_DIR}/datalib/sample${n}.c
+            ${CMAKE_SOURCE_DIR}/datalib/ofd_datalib.c)
+        target_link_libraries(datalib_sample${n} PRIVATE ${MATH_LIB})
     endforeach()
 endif()
 

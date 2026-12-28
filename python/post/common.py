@@ -7,6 +7,8 @@ import math, cmath
 import numpy as np
 import sol.Fnode
 
+ETA0 = 2.99792458e8 * 4 * math.pi * 1e-7  # 真空の波動インピーダンス
+
 # 指定した節点(i,j,k)の電界と磁界を求める
 def fnode(
     ifreq, i, j, k,
@@ -30,6 +32,11 @@ def fnode(
         chx += chinc[0]
         chy += chinc[1]
         chz += chinc[2]
+
+    # 磁界は内部では Z0 * H [V/m] で持つので、[A/m] にする (C版と同じ)
+    chx /= ETA0
+    chy /= ETA0
+    chz /= ETA0
 
     # E/H 14成分
     f = np.zeros(14, 'f8')
