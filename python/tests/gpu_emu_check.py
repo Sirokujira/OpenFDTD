@@ -51,6 +51,12 @@ rfeed = 10
 '''
 WAVE = 'planewave = 60 30 1\n'
 PML = 'abc = 1 4 2 1e-5\n'
+# y の端に置いた給電点・負荷・観測点
+EDGE = '''feed = Z -0.021 0.04 0.001 1 0 50
+load = Z 0.021 -0.04 -0.011 R 20
+load = X 0.021 0.04 0.011 L 1e-9
+point = X 0.013 0.04 0.011
+'''
 # C 版との比較 (compare_c.py) だけで使う入力 : H 偏波、C / R の負荷の各方向、薄い円柱、dt と Tw の指定
 MISC = '''planewave = 70 200 2
 geometry = 1 11 -0.022 -0.022 -0.02 0.02 -0.02 0.02
@@ -76,7 +82,7 @@ CASES = {
     'feed_pbc_double':  (FEED + 'pbc = 1 1 1\n', ['-double'], 1, []),
     'wave_mpi_x':       (WAVE + PML, ['-p', '2', '1', '1'], 2, []),
     'feed_mpi_x_pbc':   (FEED + 'pbc = 1 0 0\n', ['-p', '2', '1', '1'], 2, []),
-    'feed_mpi_y_pbc':   (FEED + 'pbc = 0 1 0\n', ['-p', '1', '2', '1'], 2, []),
+    'feed_mpi_y_pbc':   (FEED + EDGE + 'pbc = 0 1 0\n', ['-p', '1', '2', '1'], 2, []),
     'feed_mpi_z_pbc':   (FEED + 'pbc = 0 0 1\n', ['-p', '1', '1', '2'], 2, []),
 }
 TOL = {'-single': 1e-5, '-double': 1e-10}

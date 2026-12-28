@@ -5,7 +5,7 @@ outputChars.py
 
 import sys, math, cmath
 import numpy as np
-import sol.feed, sol.point, sol.farfield
+import sol.dft, sol.feed, sol.point, sol.farfield
 
 # 計算結果の一部を出力する(計算の確認)
 def out(
@@ -39,7 +39,7 @@ def out(
         _outputZin(sys.stdout, iFeed, fFeed, Freq1, Zin, Ref)
 
     # Sパラメーター
-    if iPoint.shape[0] > 0:
+    if (iPoint.shape[0] > 0) and (len(Freq1) > 0):
         # 計算
         Spara = sol.point.calcSpara(Parm, iPoint, Freq1, VPoint, Ntime)
         # 出力
@@ -47,7 +47,7 @@ def out(
         _outputSpara(sys.stdout, iPoint, Freq1, Spara)
 
     # 結合度
-    if (iFeed.shape[0] > 0) and (iPoint.shape[0] > 2):
+    if (iFeed.shape[0] > 0) and (iPoint.shape[0] > 2) and (len(Freq1) > 0):
         # 計算
         Coupling = sol.point.calcCoupling(Parm, iFeed, iPoint, Freq1, VFeed, VPoint, Ntime)
         # 出力
@@ -108,7 +108,7 @@ def _outputZin(fp, iFeed, fFeed, Freq1, Zin, Ref):
         fp.write("  frequency[Hz] Rin[ohm]   Xin[ohm]    Gin[mS]    Bin[mS]    Ref[dB]       VSWR\n")
         for ifreq, freq in enumerate(Freq1):
             zin = Zin[ifeed, ifreq]
-            yin = 1e3 / zin
+            yin = 1e3 * sol.dft.div(1, zin)
             ref = Ref[ifeed, ifreq]
             refdb = 20 * math.log10(max(abs(ref), 1e-10))
             vswr = (1 + ref) / (1 - ref) if (abs(1 - ref) > 1e-6) else 1000
@@ -134,7 +134,7 @@ def _outputSpara(fp, iPoint, Freq1, Spara):
         for ipoint in range(npoint):
             s = Spara[ipoint, ifreq]
             amp = abs(s)
-            ampdb = 20 * math.log10(max(amp, 1e-10))
+            ampdb = 20 * math.log10(max(amp, 1e-12))
             deg = math.degrees(cmath.phase(s))
             fp.write("%9.3f%9.3f" % (ampdb, deg))
         fp.write("\n")
@@ -161,7 +161,7 @@ def _outputCoupling(fp, iFeed, iPoint, Freq1, Coupling):
             for ipoint in range(npoint):
                 c = Coupling[ifeed, ipoint, ifreq]
                 amp = abs(c)
-                ampdb = 20 * math.log10(max(amp, 1e-10))
+                ampdb = 20 * math.log10(max(amp, 1e-12))
                 deg = math.degrees(cmath.phase(c))
                 fp.write("%9.3f%9.3f" % (ampdb, deg))
         fp.write("\n")

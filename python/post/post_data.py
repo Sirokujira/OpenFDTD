@@ -74,8 +74,14 @@ def read(fn):
 
     # 予め全体を読み込む(UTF-8)
     with open(fn, encoding='utf-8', errors='replace') as fp:
-        header = fp.readline()
         tlines = fp.readlines()
+
+    # 先頭の空行とコメント行は飛ばす (C版と同じ)
+    nhead = 0
+    while (nhead < len(tlines)) and (tlines[nhead].strip() == '' or tlines[nhead].startswith('#')):
+        nhead += 1
+    header = tlines[nhead] if nhead < len(tlines) else ''
+    tlines = tlines[nhead + 1:]
 
     # ヘッダー処理
     d = header.strip().split()
@@ -86,7 +92,7 @@ def read(fn):
         raise ValueError('*** version of data is old : %s.%s < 4.0' % (d[1], d[2]))
 
     # データ本体
-    iline = 1
+    iline = nhead + 1
     for tline in tlines:
         # 行番号
         iline += 1
@@ -126,29 +132,20 @@ def read(fn):
         elif key == 'plotsmith':
             Post['smith'] = int(p[0])
         elif key == 'plotzin':
-            Post['zin'][0] = int(p[0])
-            if (len(p) > 3):
-                Post['zin'][1:4] = [float(p[1]), float(p[2]), int(p[3])]
+            _freq_scale(Post['zin'], p)
         elif key == 'plotyin':
-            Post['yin'][0] = int(p[0])
-            if (len(p) > 3):
-                Post['yin'][1:4] = [float(p[1]), float(p[2]), int(p[3])]
+            _freq_scale(Post['yin'], p)
         elif key == 'plotref':
-            Post['ref'][0] = int(p[0])
-            if (len(p) > 3):
-                Post['ref'][1:4] = [float(p[1]), float(p[2]), int(p[3])]
+            _freq_scale(Post['ref'], p)
         elif key == 'plotspara':
-            Post['spara'][0] = int(p[0])
-            if (len(p) > 3):
-                Post['spara'][1:4] = [float(p[1]), float(p[2]), int(p[3])]
+            _freq_scale(Post['spara'], p)
         elif key == 'plotcoupling':
-            Post['coupling'][0] = int(p[0])
-            if (len(p) > 3):
-                Post['coupling'][1:4] = [float(p[1]), float(p[2]), int(p[3])]
+            _freq_scale(Post['coupling'], p)
         elif key == 'plotfar0d':
-            Post['f0d'][0:3] = [float(p[0]), float(p[1]), int(p[2])]
-            if (len(p) > 5):
-                Post['f0d'][3:6] = [float(p[3]), float(p[4]), int(p[5])]
+            if   (len(p) > 2) and (p[2] == '1'):
+                Post['f0d'][0:3] = [float(p[0]), float(p[1]), 1]
+            elif (len(p) > 5) and (p[2] == '2'):
+                Post['f0d'][0:6] = [float(p[0]), float(p[1]), 2, float(p[3]), float(p[4]), int(p[5])]
         elif key == 'freqdiv':
             Post['freqdiv'] = int(p[0])
         # 遠方界面内(2D)
@@ -156,7 +153,7 @@ def read(fn):
             if len(p) > 1:
                 Post['f1ddir'].append(p[0].upper())  # string
                 Post['f1ddiv'].append(int(p[1]))
-                if len(p) > 2:
+                if (len(p) > 2) and (p[0].upper() in ('V', 'H')):
                     Post['f1dangle'].append(float(p[2]))
                 else:
                     Post['f1dangle'].append(0)
@@ -194,7 +191,7 @@ def read(fn):
         # 近傍界線上(2D)
         elif key == 'plotnear1d':
             if len(p) > 3:
-                Post['n1dcompo'].append(p[0][:1] + p[0][1:].lower())  # string : 'E'...
+                Post['n1dcompo'].append(p[0].capitalize())  # string : 'E'...
                 Post['n1ddir'].append(['X', 'Y', 'Z'].index(p[1].upper()))
                 Post['n1dpos'].append([float(p[2]), float(p[3])])
         elif key == 'near1ddb':
@@ -210,7 +207,7 @@ def read(fn):
         # 近傍界面上(2D)
         elif key == 'plotnear2d':
             if len(p) > 2:
-                Post['n2dcompo'].append(p[0][:1] + p[0][1:].lower())  # string : 'E'...
+                Post['n2dcompo'].append(p[0].capitalize())  # string : 'E'...
                 Post['n2ddir'].append(['X', 'Y', 'Z'].index(p[1].upper()))
                 Post['n2dpos'].append(float(p[2]))
         elif key == 'near2ddim':
@@ -225,7 +222,7 @@ def read(fn):
                 Post['n2dscale'][0] = 1
                 Post['n2dscale'][1] = min(float(p[0]), float(p[1]))
                 Post['n2dscale'][2] = max(float(p[0]), float(p[1]))
-                if len(p) > 2:  # 分割数は省略できる (C版の書式は min max の 2 つ)
+                if (len(p) > 2) and p[2].isdigit():  # 分割数は省略できる (C版の書式は min max の 2 つ)
                     Post['n2dscale'][3] = int(p[2])
         elif key == 'near2dcontour':
             Post['n2dcontour'] = int(p[0])
@@ -242,12 +239,19 @@ def read(fn):
                 Post['n2dzoom'][4] = max(float(p[2]), float(p[3]))
 
     # 0以外は1とみなす (C版と同じ)
-    for key in ('mloss', 'f1ddb', 'f1dnorm', 'f2ddb', 'n1ddb', 'n1dnoinc', 'n2ddb', 'n2dnoinc'):
+    for key in ('mloss', 'f1ddb', 'f1dnorm', 'f2ddb', 'n1ddb', 'n1dnoinc', 'n2ddb', 'n2dnoinc', 'n2dobj'):
         Post[key] = int(Post[key] != 0)
     for key in ('f1dcompo', 'f2dcompo'):
         Post[key] = [int(m != 0) for m in Post[key]]
 
     return Post
+
+# (private) 周波数特性の指定 : 1=自動スケール、2=指定スケール(min max div)。それ以外は無視する (C版と同じ)
+def _freq_scale(scale, p):
+    if   p[0] == '1':
+        scale[0] = 1
+    elif (p[0] == '2') and (len(p) > 3):
+        scale[0:4] = [2, float(p[1]), float(p[2]), int(p[3])]
 
 # 追加の設定
 def setup(Post, Freq1, Freq2):

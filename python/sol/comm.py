@@ -717,13 +717,15 @@ def buffer_size(Parm, Ny, Nz, iMin, iMax, Ni, Nj, Nk, N0):
 # 自分の領域は(i,j,k)を含むか
 def _mpi_proc(comm_size, comm_rank, i, j, k,
     Nx, Ny, Nz, iMin, iMax, jMin, jMax, kMin, kMax):
+    # 境界とその外側(観測点1の1+/1-)は、隣のセルを持つプロセスが担当する
+    # (どの点も担当はちょうど1プロセス)
+    i = max(0, min(Nx - 1, i))
+    j = max(0, min(Ny - 1, j))
+    k = max(0, min(Nz - 1, k))
 
-    b1 = (iMin <= i) and (i < iMax) and \
-         (jMin <= j) and (j < jMax) and \
-         (kMin <= k) and (k < kMax)
-    b2 = (comm_rank == comm_size - 1) and \
-         ((i == Nx) or (j == Ny) or (k == Nz))
-    return b1 or b2
+    return (iMin <= i) and (i < iMax) and \
+           (jMin <= j) and (j < jMax) and \
+           (kMin <= k) and (k < kMax)
 
     #return ((i >= iMin) and (i < iMax)) \
     #    or ((comm_rank == comm_size - 1) and (i == Nx))

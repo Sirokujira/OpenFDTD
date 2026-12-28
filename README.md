@@ -641,12 +641,14 @@ python python/ofd_post.py model.ofd             # 同じディレクトリで作
 python python/tests/compare_c.py bin/ofd /tmp/compare-c   # C 版と結果を比べる
 ```
 
-- 給電・平面波・PML・周期境界・分散性媒質などの 20 件の入力で、C 版と 0.2% 以内で
+- 給電・平面波・PML・周期境界・分散性媒質などの 23 件の入力で、C 版と 0.2% 以内で
   一致することを CI で確かめています。
 - `tpa` / `waveamp` には対応していません。これらを含む入力はエラーで止まります
   (以前は無視して、TPA の無い計算を最後まで走らせていました)。
 - 後処理のログ (`feed` / `point` / `far0d` / `far1d` / `far2d` / `near1d` / `near2d.log`) も C 版と一致します。
   例外は周期境界の遠方界で、C 版は周期境界の面を積分に含め、Python 版は除きます。
+- 値が 0 の負荷 `C` / `L` と、偏波が 1 / 2 以外の `planewave` は、Python 版ではエラーにします
+  (C 版は止まらず、結果が NaN や 0 になります)。
 - `far1ddb = 0` / `far2ddb = 0` の図は、C 版が振幅、Python 版がその 2 乗 (利得、または断面積 [m²])
   を描きます。ログは常に dB なので同じです。
 - GPU 版 (`-gpu`) は、CI では `numba.cuda` の代用層で全カーネルを走らせ、CPU 版と

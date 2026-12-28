@@ -72,7 +72,8 @@ def main(argv):
     fn_log = 'ofd.log'
     fn_out = 'ofd.npz'
 
-    # Numbaスレッド数設定
+    # Numbaスレッド数設定 (CPUの数より多くは使えない)
+    thread = max(1, min(thread, numba.config.NUMBA_NUM_THREADS))
     numba.set_num_threads(thread)
 
     # cpu time

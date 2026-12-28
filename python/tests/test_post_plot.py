@@ -247,6 +247,27 @@ def test_options_like_c(tmp_path):
     assert axes() == []
 
 
+def test_near2d_single_line(tmp_path):
+    """範囲が 1 点の幅でもログは書き、図だけ省く。番号は全体の格子の番号で、Y 面は (X, Z) の順"""
+    z, args, index = near_args()
+    p = setup_post(tmp_path, 'plotnear2d = ex Y 0\nnear2dzoom = -0.03 0.03 0.011 0.012\n', source=1)
+    p.update(index)
+    p['n2dobj'] = 0
+    post.plot_near2d.plot(p, *args, None)
+    rows = [r.split() for r in (tmp_path / 'near2d.log').read_text().split('\n') if r.strip()[:1].isdigit()]
+    assert [(int(r[0]), int(r[1])) for r in rows] == [(i, 6) for i in range(2, 9)]
+    assert axes() == []
+
+
+@pytest.mark.parametrize('key', ['zin', 'yin', 'ref', 'spara', 'coupling'])
+def test_freq_scale_like_c(tmp_path, key):
+    def f(value):
+        return setup_post(tmp_path, 'plot%s = %s\n' % (key, value))[key]
+    assert f('1 # auto scale here')[0] == 1
+    assert f('2 -10 20 3') == [2, -10, 20, 3]
+    assert f('2 -10')[0] == 0 and f('3')[0] == 0
+
+
 # 1 : 直方体の 12 辺と給電点、2 : 1 セルの直方体にある Ex, Ey, Ez が 4 本ずつ
 @pytest.mark.parametrize('mode, lines', [(1, 12 + 1), (2, 12)])
 def test_ofd_shows_geometry_and_exits(tmp_path, monkeypatch, mode, lines):

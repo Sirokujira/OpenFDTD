@@ -112,6 +112,10 @@ def test_material_geometry_load(tmp_path):
     BASE + ['planewave = 90 0 1'],
     BASE[:2] + ['planewave = 90 0 1'] + BASE[2:],     # 順番によらない
     BASE + ['load = Z 0 0 0.01 Q 50'],
+    BASE + ['load = Z 0 0 0.01 C 0'],
+    BASE + ['load = Z 0 0 0.01 L 0'],
+    BASE + ['geometry = 2 1 0 1 2 3 4 5', 'load = Z 0 0 0.01 R 50'],     # 負荷の分の番号は使えない
+    without('feed') + ['planewave = 90 0 3'],
     BASE + ['material = 1 -2 0 1 0'],
     BASE + ['material = 1 2 0 1 -1'],
     BASE + ['material = 2 0 0 1 1'],
@@ -146,6 +150,22 @@ def test_lower_case_load(tmp_path, rcl):
     _, d = parse(tmp_path, BASE + ['load = z 0 0 0.01 %s 1e-9' % rcl])
     _, e = parse(tmp_path, BASE + ['load = Z 0 0 0.01 %s 1e-9' % rcl.upper()])
     assert len(d['iGeometry']) + len(d['iInductor']) == 1
+    assert all(np.array_equal(d[name], e[name]) for name in NAMES)
+
+
+def test_load_order(tmp_path):
+    """負荷 (R / C) は、書いた順番によらず、物性値と物体の後に並ぶ"""
+    load = ['load = Z 0 0 0.01 R 0']
+    rest = ['material = 1 4 0.1 1 0', 'geometry = 2 1 0 1 2 3 4 5']
+    _, d = parse(tmp_path, BASE + rest + load)
+    _, e = parse(tmp_path, BASE[:2] + ['', '# comment'] + load + BASE[2:] + rest)
+    assert all(np.array_equal(d[name], e[name]) for name in NAMES)
+    assert d['iGeometry'].tolist() == [[2, 1], [3, 92]]
+
+
+def test_comment_before_header(tmp_path):
+    _, d = parse(tmp_path, BASE)
+    _, e = parse(tmp_path, ['# comment', ''] + BASE)
     assert all(np.array_equal(d[name], e[name]) for name in NAMES)
 
 
