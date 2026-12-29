@@ -10,6 +10,7 @@
 #     インピーダンス表などが入る)
 #   - HDF5 の /loss/P_loss (発熱密度の分布。ofd_h5check で読む。各ランクが担当節点を
 #     計算して mpi/comm.c の comm_loss() が集める。frequency2 の無い入力では両方に無いこと)
+#   - HDF5 の /timeseries/E, /timeseries/H (途中経過の場。near_cross だけ)
 #   - ofd_post の *.log (遠方界・近傍界・給電・観測点の数値)
 #
 # 収束履歴の平均値 (<E> <H>) は各ランクの部分和を Allreduce で足すので、加算順で
@@ -27,7 +28,9 @@
 #   tpa_half (tpa_slab の TPA 層を x / y とも半分 (1/4 の柱) にしたもの。場が x / y に
 #   一様でなくなり Ey / Ez も立つので、TPA だけが使う E のハロー交換 mpi/comm_E.c と
 #   成分の間の交換の順序 (mpi/solve.c) を通る。x だけ半分では Ey が対称性で 0 になり、
-#   Ey の交換を省いても見えなかった)
+#   Ey の交換を省いても見えなかった) /
+#   near_cross (vector_lossy_pw に、分割面が交わる線を通る 3 面の磁界を足したもの。2 方向以上に
+#   分けたとき、集約が隣のランクの担当分を袖の値で上書きしていた。1 方向の分割では見えない)
 #
 # 使い方 : decomp_check.sh <ソルバー(絶対パス)> [作業ディレクトリ]
 #
@@ -80,6 +83,13 @@ dump_loss() {
 	echo /loss/P_loss | "$H5CHECK" -d "$1/time_series_data.h5" > "$1/ploss.txt" 2> /dev/null || echo none > "$1/ploss.txt"
 }
 
+# 途中経過の場 (大きいので行数とチェックサムだけ残す)
+dump_snapshot() {
+	for q in E H; do
+		echo /timeseries/$q | "$H5CHECK" -d "$1/time_series_data.h5" | cksum
+	done > "$1/snapshot.txt"
+}
+
 filter_log() {
 	grep -v -E -e 'process=' -e 'thread=' -e '^ *GPU' -e 'Memory size' -e '^  part-' -e '^  total ' \
 	        -e '^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) ' "$1" |
@@ -112,7 +122,7 @@ conv_same() {
 }
 
 status=0
-for b in dipole sphere dipole_couple loop_load pbc pbc_yz pml_reflection vector_lossy_pw thermal_slab tpa_half; do
+for b in dipole sphere dipole_couple loop_load pbc pbc_yz pml_reflection vector_lossy_pw thermal_slab tpa_half near_cross; do
 	ref=""
 	OLDIFS=$IFS
 	IFS=';'
@@ -130,6 +140,9 @@ for b in dipole sphere dipole_couple loop_load pbc pbc_yz pml_reflection vector_
 			sed -e 's/^planewave = 0 0 1/planewave = 90 0 1/' -e 's/^pbc = 1 1 0/pbc = 0 1 1/' "$SRCDIR/pbc.ofd" > "$d/run.ofd"
 			grep -q '^pbc = 0 1 1' "$d/run.ofd" && grep -q '^planewave = 90 0 1' "$d/run.ofd" ||
 				{ echo "*** pbc_yz : pbc.ofd の planewave / pbc の行が見つからない" >&2; exit 1; }
+		elif [ "$b" = "near_cross" ]; then
+			sed -e 's/^solver = .*/solver = 100 50 1e-3/' -e '/^end/d' "$SRCDIR/vector_lossy_pw.ofd" > "$d/run.ofd"
+			printf 'plotnear2d = H X 0\nplotnear2d = H Y 0\nplotnear2d = H Z 0\nend\n' >> "$d/run.ofd"
 		else
 			cp "$SRCDIR/$b.ofd" "$d/run.ofd"
 		fi
@@ -148,6 +161,7 @@ for b in dipole sphere dipole_couple loop_load pbc pbc_yz pml_reflection vector_
 		filter_log "$d/ofd.log" > "$d/ofd.filtered"
 		conv_log "$d/ofd.log" > "$d/ofd.conv"
 		dump_loss "$d"
+		[ "$b" != near_cross ] || dump_snapshot "$d"
 		if { [ "$b" = vector_lossy_pw ] || [ "$b" = thermal_slab ]; } && ! awk '$1 > 0 { n++ } END { exit (n > 0) ? 0 : 1 }' "$d/ploss.txt"; then
 			echo "*** $b -p $p : 損失のある材料の発熱密度が正でない (/loss/P_loss)" >&2
 			status=1
@@ -161,6 +175,7 @@ for b in dipole sphere dipole_couple loop_load pbc pbc_yz pml_reflection vector_
 		cmp -s "$ref/ofd.filtered" "$d/ofd.filtered" || bad="$bad ofd.log"
 		conv_same "$ref/ofd.conv" "$d/ofd.conv" > "$d/conv.txt" || bad="$bad convergence"
 		cmp -s "$ref/ploss.txt" "$d/ploss.txt" || bad="$bad /loss/P_loss"
+		[ "$b" != near_cross ] || cmp -s "$ref/snapshot.txt" "$d/snapshot.txt" || bad="$bad /timeseries"
 		nlog=1
 		for f in "$ref"/*.log; do
 			g=$(basename "$f")

@@ -62,6 +62,10 @@ def setup(Parm, fPlanewave, Xn, Yn, Zn, Freq2):
 
     return cEdft, cHdft, cFdft
 
+# 分母が0のときは0とする割り算 (C版のd_divと同じ)
+def div(a, b):
+    return a / b if b != 0 else 0j
+
 # 関数fのDFTを計算する (汎用関数)
 def calc(ntime, f, freq, dt, shift):
     """

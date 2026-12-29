@@ -194,7 +194,8 @@ def _load(Parm, Xn, Yn, Zn, Xc, Yc, Zc, iMaterial, fMaterial, iGeometry, fGeomet
             nmaterial = iGeometry[n, 0]  # 物性値番号
             iMaterial[nmaterial] = 1  # 通常媒質
             fMaterial[nmaterial, 0] = 1 if (rorc == 0) else (load / Parm['EPS0']) * dlds
-            fMaterial[nmaterial, 1] = (1 / load) * dlds if (rorc == 0) else 0
+            with np.errstate(divide='ignore'):  # R=0 : 導電率は無限大(短絡)
+                fMaterial[nmaterial, 1] = (1 / load) * dlds if (rorc == 0) else 0
             fMaterial[nmaterial, 2] = 1
             fMaterial[nmaterial, 3] = 0
             #print(g)
@@ -257,6 +258,16 @@ def _fit_geometry(Parm, Xn, Yn, Zn, iGeometry, fGeometry):
                 k = np.argmin(abs(Zn - z1))
                 p[4:6] = Zn[k]
 
+# (private) 節点iの双対セル長(境界では境界のセル長。C版のdualと同じ)
+def _dual(node, center, i):
+    n = len(center)
+    if (n <= 1) or (i <= 0):
+        return node[1] - node[0]
+    elif i >= n:
+        return node[n] - node[n - 1]
+    else:
+        return center[i] - center[i - 1]
+
 # (private) indexとメッシュ長
 # 指定した向き(idir=0/1/2)と場所(pos[0:3])に一番近いYee格子点の(i,j,k)と(dx,dy.dz)を求める (private)
 def _index_length(idir, pos, Xn, Yn, Zn, Xc, Yc, Zc):
@@ -264,39 +275,29 @@ def _index_length(idir, pos, Xn, Yn, Zn, Xc, Yc, Zc):
     y = pos[1]
     z = pos[2]
 
-    Nx = len(Xc)
-    Ny = len(Yc)
-    Nz = len(Zc)
-
     if   idir == 0:
         # X direction
         i = np.argmin(abs(Xc - x))
         j = np.argmin(abs(Yn - y))
         k = np.argmin(abs(Zn - z))
-        j = max(1, min(Ny - 1, j))
-        k = max(1, min(Nz - 1, k))
         dx = Xn[i + 1] - Xn[i]
-        dy = (Yc[j] - Yc[j - 1]) if (Ny > 1) else (Yn[1] - Yn[0])
-        dz = (Zc[k] - Zc[k - 1]) if (Nz > 1) else (Zn[1] - Zn[0])
+        dy = _dual(Yn, Yc, j)
+        dz = _dual(Zn, Zc, k)
     elif idir == 1:
         # Y direction
         j = np.argmin(abs(Yc - y))
         k = np.argmin(abs(Zn - z))
         i = np.argmin(abs(Xn - x))
-        k = max(1, min(Nz - 1, k))
-        i = max(1, min(Nx - 1, i))
         dy = Yn[j + 1] - Yn[j]
-        dz = (Zc[k] - Zc[k - 1]) if (Nz > 1) else (Zn[1] - Zn[0])
-        dx = (Xc[i] - Xc[i - 1]) if (Nx > 1) else (Xn[1] - Xn[0])
+        dz = _dual(Zn, Zc, k)
+        dx = _dual(Xn, Xc, i)
     elif idir == 2:
         # Z direction
         k = np.argmin(abs(Zc - z))
         i = np.argmin(abs(Xn - x))
         j = np.argmin(abs(Yn - y))
-        i = max(1, min(Nx - 1, i))
-        j = max(1, min(Ny - 1, j))
         dz = Zn[k + 1] - Zn[k]
-        dx = (Xc[i] - Xc[i - 1]) if (Nx > 1) else (Xn[1] - Xn[0])
-        dy = (Yc[j] - Yc[j - 1]) if (Ny > 1) else (Yn[1] - Yn[0])
+        dx = _dual(Xn, Xc, i)
+        dy = _dual(Yn, Yc, j)
 
     return [i, j, k], [dx, dy, dz]

@@ -13,7 +13,7 @@ EPS = 1e-20
 # far field (3D)
 def plot(Post, Freq2, Pin, fSurface, cSurface, gline):
     
-    if (Post['f2d'][0] < 1) or (Post['f2d'][1] < 2) or (Post['f2d'][2] < 2):
+    if (Post['f2d'][0] < 1) or (Post['f2d'][1] < 1) or (Post['f2d'][2] < 1):
         return
 
     nfreq = len(Freq2)

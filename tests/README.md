@@ -118,9 +118,9 @@ ID 配列一式をテスト内で構築する。`tests/test_setupid.c` の
 | `post/outputNear1d.c`, `outputNear2d.c` | `pec_plate_check.sh` が near1d/near2d.log を定在波 2\|sin kz\| と比べる |
 | `post/plot2d*.c`, `plot3d*.c`, `post.c` (作図と振り分け) | 作図部品は `ev2d` / `ev3dlib`、全サンプルの ofd_post を ASan (`asan_check.sh`)、ofd.out と HDF5 の両経路で出力 (ev.ev2 / ev.ev3) がバイト単位で一致 (`hdf5_post_check.sh`) |
 | OpenMP 並列 (`sol/` の `#pragma omp`) | `thread_check.sh` が 8 通りのサンプルで `-n 1` と `-n 4` のログ・後処理出力の一致を見る。CPU 3 OS と MPI 2 プロセスで実行。`average.c` の reduction を外す変異で検出を確認。CUDA は `-n` が無く `-cpu` の更新ループも直列なので対象外 |
-| `mpi/*.c`, `src/mpi_Main.c` | CI build-mpi : 8 サンプル (給電・平面波・PML・観測点・負荷・周期境界 x/y と y/z・x / y に一様でない TPA) で x / y / z / 2×2×2 分割のログと後処理出力が 1 プロセスと一致 (`decomp_check.sh`)、dipole の 1/2 プロセス一致、分割の向きを変えた TPA の一致、TCP 経路、分割数過多のエラー、全検証スクリプトを 2 プロセスで |
+| `mpi/*.c`, `src/mpi_Main.c` | CI build-mpi : 11 サンプル (給電・平面波・PML・観測点・負荷・周期境界 x/y と y/z・損失・x / y に一様でない TPA・分割面が交わる線の磁界) で x / y / z / 2×2×2 分割のログと後処理出力が 1 プロセスと一致 (`decomp_check.sh`)、dipole の 1/2 プロセス一致、分割の向きを変えた TPA の一致、TCP 経路、分割数過多のエラー、全検証スクリプトを 2 プロセスで |
 | `cuda/*.cu`, `cuda_mpi/*.cu`, `src/cuda*_Main.cu` | CI build-cuda : `-cpu` 実行で TPA・HDF5 構成・PML・vector・利得・定在波・HDF5 からの後処理 (CUDA+MPI は 2 プロセス)。GPU カーネルは `gpu_emu_check.sh` が代用層 (`tests/gpu_emu/`) で 11 入力 × HDM / UM / 逆順・ブロック 1 / `-vector` / x・y・z 2 分割を走らせ、`-cpu` との一致と全 39 カーネルの起動を見る (GPU 側だけの変異 13 種で検出を確認)。実機 GPU は 2026-08-21 に確認 (CLAUDE.md。GPU 側を触ったら HDM で一度走らせる) |
-| `python/` (`sol/`, `post/`, `datalib/`, `ofd.py`, `ofd_post.py`) | `python/tests/` の pytest と `compare_c.py` (20 件の入力で C 版と 0.2% 以内、`-vector`・4 スレッド・2 プロセス (x / y / z 分割)、後処理のログ 7 種が C 版と同じこと)、`test_post_plot.py` (図の線・面・題名)。実機の GPU は未確認 |
+| `python/` (`sol/`, `post/`, `datalib/`, `ofd.py`, `ofd_post.py`) | `python/tests/` の pytest と `compare_c.py` (23 件の入力で C 版と 0.2% 以内、`-vector`・4 スレッド・2 / 4 / 8 プロセス (x / y / z と複数方向の分割)、後処理のログ 7 種が C 版と同じこと)、`test_post_plot.py` (図の線・面・題名)。実機の GPU は未確認 |
 | `python/sol_cuda/` | `python/tests/gpu_emu_check.py`。`numba.cuda` の代用層 (`cuda_emu.py`) で全 57 カーネルを走らせ、CPU 版と `ofd.npz` を比べる (9 通り、2 プロセスを含む)。host と device の取り違え・範囲外参照・番地の順番への依存も検出する |
 | `src/sol_Main.c`, `src/post_Main.c` | 全検証スクリプトが ofd / ofd_post として起動する。`-h5` は `hdf5_post_check.sh` |
 | `datalib/ofd_datalib.c`, `sample1.c`〜`sample3.c` | ユニットテスト (`datalib` / `datalib_error_*`)、`datalib_check.sh` がサンプルをソルバーまで流し手書きの .ofd と比べる (CPU 3 OS) |

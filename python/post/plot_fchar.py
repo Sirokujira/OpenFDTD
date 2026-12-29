@@ -6,7 +6,7 @@ plot_fchar.py
 import math
 import numpy as np
 import matplotlib.pyplot as plt
-import sol.farfield
+import sol.dft, sol.farfield
 
 EPS = 1e-12
 
@@ -90,8 +90,9 @@ def _fchar(itype, Post, Freq1, Freq2, Zin, Ref, Pin, Spara, Coupling, fSurface, 
             ifeed = ipage
             x = Freq1 * Post['fscale']
             y = np.zeros((2, nfreq), 'f8')
-            y[0, :] = (1e3 / Zin[ifeed, :]).real
-            y[1, :] = (1e3 / Zin[ifeed, :]).imag
+            yin = np.array([1e3 * sol.dft.div(1, z) for z in Zin[ifeed, :]])  # Zin=0のときは0 (C版と同じ)
+            y[0, :] = yin.real
+            y[1, :] = yin.imag
             label = ['Gin', 'Bin']
             color = ['r', 'b']
         elif itype == 3:

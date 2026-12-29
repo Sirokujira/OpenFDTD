@@ -112,11 +112,11 @@ def calcZin(Parm, fFeed, Freq1, VFeed, IFeed, Ntime):
             # 入力インピーダンス Zin = Vin / Iin
             vin = sol.dft.calc(Ntime, fv, freq, dt, 0)
             iin = sol.dft.calc(Ntime, fi, freq, dt, -0.5)
-            Zin[ifeed, ifreq] = vin / iin
+            Zin[ifeed, ifreq] = sol.dft.div(vin, iin)
 
             # 反射係数 Ref = (Zin - Z0) / (Zin + Z0) (振幅のみ)
-            Ref[ifeed, ifreq] = abs((Zin[ifeed, ifreq] - z0) \
-                                  / (Zin[ifeed, ifreq] + z0))
+            Ref[ifeed, ifreq] = abs(sol.dft.div(Zin[ifeed, ifreq] - z0, \
+                                              Zin[ifeed, ifreq] + z0))
 
     return Zin, Ref
 
@@ -136,8 +136,8 @@ def calcPin(Parm, fFeed, Freq2, VFeed, IFeed, Ntime, cFdft):
         for ifreq, freq in enumerate(Freq2):
             vin = sol.dft.calc(Ntime, fv, freq, dt, 0)    / cFdft[ifreq]
             iin = sol.dft.calc(Ntime, fi, freq, dt, -0.5) / cFdft[ifreq]
-            zin = vin / iin
-            ref = abs((zin - z0) / (zin + z0))
+            zin = sol.dft.div(vin, iin)
+            ref = abs(sol.dft.div(zin - z0, zin + z0))
             Pin[ifreq, ifeed, 0] = (vin * iin.conjugate()).real
             Pin[ifreq, ifeed, 1] = Pin[ifreq, ifeed, 0] / max(1 - ref**2, Parm['EPS'])
 

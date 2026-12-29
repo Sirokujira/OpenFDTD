@@ -53,8 +53,14 @@ def read(fn, Parm):
     # 予め全体を読み込む
     # (UTF-8以外の文字は題名とコメントにしか現れないので読み替える)
     with open(fn, 'rt', encoding='utf-8', errors='replace') as fp:
-        header = fp.readline()
         tlines = fp.readlines()
+
+    # 先頭の空行とコメント行は飛ばす (C版と同じ)
+    nhead = 0
+    while (nhead < len(tlines)) and (tlines[nhead].strip() == '' or tlines[nhead].startswith('#')):
+        nhead += 1
+    header = tlines[nhead] if nhead < len(tlines) else ''
+    tlines = tlines[nhead + 1:]
 
     # ヘッダー処理
     d = header.strip().split()
@@ -82,7 +88,7 @@ def read(fn, Parm):
             ngeometry += 1
         elif d[0] == 'feed':
             nfeed += 1
-        elif (d[0] == 'load') and (len(d) > 7) and (float(d[7]) > 0):
+        elif (d[0] == 'load') and (len(d) > 7):
             if d[6][0].upper() in 'RC':
                 # RとCは等価な物性値を持つ物体と考える
                 nmaterial += 1
@@ -121,7 +127,8 @@ def read(fn, Parm):
     nfeed = 0
     ninductor = 0
     npoint = 0
-    iline = 1
+    iline = nhead + 1
+    loads = []  # R/C
     for tline in tlines:
         # 行番号
         iline += 1
@@ -208,6 +215,9 @@ def read(fn, Parm):
             if len(p) > 2:
                 Parm['source'] = 1
                 Parm['planewave'][0:3] = [float(p[0]), float(p[1]), int(p[2])]
+                if Parm['planewave'][2] not in (1, 2):  # V/H偏波
+                    print(errmsg % (key, iline))
+                    ierr = 1
             else:
                 print(errmsg % (key, iline))
                 ierr = 1
@@ -229,19 +239,13 @@ def read(fn, Parm):
                 pos = [float(p[1]), float(p[2]), float(p[3])]  # (X,Y,Z)
                 RCL = p[4][0].upper()  # 'R'/'C'/'L'
                 zload = float(p[5])
-                if RCL not in 'RCL':
+                # C=0とL=0は計算できない。R=0は短絡
+                if (RCL not in 'RCL') or ((RCL in 'CL') and (zload == 0)):
                     print(errmsg % (key, iline))
                     ierr = 1
-                if ((RCL == 'R') or (RCL == 'C')) and (zload > 0):
-                    # R,Cのときは等価な電気定数を持つ物体に置き換える(形状番号=90...95)
-                    # その他のデータは後で代入する
-                    iGeometry[ngeometry, 0] = nmaterial
-                    iGeometry[ngeometry, 1] = (90 if (RCL =='R') else 93) + idir
-                    fGeometry[ngeometry, 0:3] = pos
-                    fGeometry[ngeometry, 3] = zload  # R/C
-                    ngeometry += 1
-                    nmaterial += 1
-                elif (RCL == 'L') and (zload > 0):
+                elif RCL in 'RC':
+                    loads.append(((90 if (RCL == 'R') else 93) + idir, pos, zload))
+                else:
                     # inductor
                     iInductor[ninductor, 0] = idir
                     fInductor[ninductor, 0:3] = pos
@@ -343,11 +347,21 @@ def read(fn, Parm):
                 break
 
     # 物体形状の物性値番号のチェック
-    for n in range(iGeometry.shape[0]):
+    for n in range(ngeometry):
         m = iGeometry[n, 0]
-        if m >= len(iMaterial):
+        if m >= nmaterial:
             print("*** too large material id = %d: geometry #%d" % (m , n + 1))
             ierr = 1
+
+    # R,Cは等価な電気定数を持つ物体に置き換える(形状番号=90...95)
+    # 入力の順番によらず、すべての物性値と物体の後に加える (C版と同じ)
+    # その他のデータは後で代入する
+    for shape, pos, zload in loads:
+        iGeometry[ngeometry, :] = [nmaterial, shape]
+        fGeometry[ngeometry, 0:3] = pos
+        fGeometry[ngeometry, 3] = zload  # R/C
+        ngeometry += 1
+        nmaterial += 1
 
     # 給電点と平面波入射はどちらか一方のみ
     if (nfeed == 0) and (Parm['source'] == 0):

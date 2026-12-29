@@ -112,10 +112,6 @@ def plot(Post, fPlanewave, Xn, Yn, Zn, Freq2, cEx, cEy, cEz, cHx, cHy, cHz, Ni, 
         #print(len(x), len(y))
         #print(x)
         #print(y)
-        if (len(x) < 2) or (len(y) < 2):
-            print("*** no area, plane #%d" % (iplane + 1))
-            continue
-
         # 縦軸(14成分)
         # E, Ex, Ey, Ez, deg(Ex), deg(Ey), deg(Ez)
         # H, Hx, Hy, Hz, deg(Hx), deg(Hy), deg(Hz)
@@ -169,7 +165,13 @@ def plot(Post, fPlanewave, Xn, Yn, Zn, Freq2, cEx, cEy, cEz, cHx, cHy, cHz, Ni, 
                             Nx, Ny, Nz, Xn, Yn, Zn, cEx, cEy, cEz, cHx, cHy, cHz, Ni, Nj, Nk, N0, NN)
 
             # log
-            _log_n2d(fp, iplane, freq, compo, idir, pos, x, y, f)
+            _log_n2d(fp, iplane, freq, compo, idir, pos, x, y, f, [i0, j0, k0])
+
+            # 図は面積があるときだけ描く (ログは C版と同じく必ず出力する)
+            if (len(x) < 2) or (len(y) < 2):
+                if ifreq == 0:
+                    print("*** no area, plane #%d" % (iplane + 1))
+                continue
 
             # dBに変換する
             if Post['n2ddb'] == 1:
@@ -277,7 +279,7 @@ def _n2dobj(ax, idir, gline, xlim, ylim):
     ax.plot([x1[ias], x2[ias]], [y1[ias], y2[ias]], color='k', lw=1)
 
 # (private) near2d.log
-def _log_n2d(fp, iplane, freq, compo, idir, p0, x, y, fc):
+def _log_n2d(fp, iplane, freq, compo, idir, p0, x, y, fc, n0):
     # header
     fp.write('#%d : frequency[Hz] = %.5e\n' % (iplane + 1, freq))
     fp.write('  No.  No.     X[m]        Y[m]        Z[m]       ')
@@ -294,12 +296,15 @@ def _log_n2d(fp, iplane, freq, compo, idir, p0, x, y, fc):
         for n2, p2 in enumerate(y):
             if   idir == 0:
                 p = [p0, p1, p2]
+                m1, m2 = n0[1] + n1, n0[2] + n2
             elif idir == 1:
                 p = [p2, p0, p1]
+                m1, m2 = n0[0] + n2, n0[2] + n1  # (X, Z)の順 (C版と同じ)
             elif idir == 2:
                 p = [p1, p2, p0]
+                m1, m2 = n0[0] + n1, n0[1] + n2
             f = fc[n2, n1, :]
-            fp.write(fmt1 % (n1, n2, p[0], p[1], p[2]))
+            fp.write(fmt1 % (m1, m2, p[0], p[1], p[2]))
             if   compo.startswith('E'):
                 fp.write(fmt2 % (f[0], f[1], f[4], f[2], f[5], f[3], f[6]))
             elif compo.startswith('H'):
