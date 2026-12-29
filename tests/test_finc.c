@@ -32,10 +32,13 @@ static void test_finc_pulse(void)
 	WaveAmp = 0;      /* パルスモード */
 	WaveOmega = 0;
 
-	/* t=0, 原点 : at=0 -> fi=0, dfi = dt*ai*fc */
-	finc(0.0, 0.0, 0.0, 0.0, r0, ri, fc, ai, dt, &fi, &dfi);
-	CHECK_NEAR(fi, 0.0, FTOL);
-	CHECK_NEAR(dfi, dt * ai * fc, FTOL);
+	/* t=0, 原点 : at=0 -> fi=0。dfi は区間 [-dt, 0] の中点の微分 */
+	{
+		const double am = -0.5 * ai * dt;
+		finc(0.0, 0.0, 0.0, 0.0, r0, ri, fc, ai, dt, &fi, &dfi);
+		CHECK_NEAR(fi, 0.0, FTOL);
+		CHECK_NEAR(dfi, dt * ai * (1 - 2 * am * am) * exp(-am * am) * fc, FTOL * dt * ai);
+	}
 
 	/* 一般の時刻で定義式と一致すること */
 	{
@@ -44,7 +47,6 @@ static void test_finc_pulse(void)
 		const double ex = exp(-at * at);
 		finc(0.0, 0.0, 0.0, t, r0, ri, fc, ai, dt, &fi, &dfi);
 		CHECK_NEAR(fi, at * ex * fc, FTOL);
-		CHECK_NEAR(dfi, dt * ai * (1 - 2 * at * at) * ex * fc, FTOL);
 	}
 
 	/* (a*t)^2 >= 16 では 0 に打ち切られる */
@@ -77,15 +79,14 @@ static void test_finc_pulse(void)
 		CHECK_NEAR(dfi1, dfi0, FTOL);
 	}
 
-	/* dfi = dt * d(fi)/dt であること (中心差分で確認) */
+	/* dfi = 1 ステップの増分 fi(t) - fi(t - dt) であること。
+	   中点の微分なので残差は (ai dt)^2 の大きさ (1e-4)。端 t の微分だと
+	   ai dt = 1e-2 の大きさでずれて落ちる */
 	{
 		const double t = 1.5e-11;
-		const double h = 1.0e-14;
-		real_t fp, fm, dummy, d0;
-		finc(0.0, 0.0, 0.0, t + h, r0, ri, fc, ai, dt, &fp, &dummy);
-		finc(0.0, 0.0, 0.0, t - h, r0, ri, fc, ai, dt, &fm, &dummy);
-		finc(0.0, 0.0, 0.0, t, r0, ri, fc, ai, dt, &dummy, &d0);
-		CHECK_REL(d0, dt * (fp - fm) / (2 * h), 1e-3);
+		const double a1 = ai * t, a0 = ai * (t - dt);
+		finc(0.0, 0.0, 0.0, t, r0, ri, fc, ai, dt, &fi, &dfi);
+		CHECK_REL(dfi, fc * (a1 * exp(-a1 * a1) - a0 * exp(-a0 * a0)), 1e-3);
 	}
 
 	/* 振幅係数 fc について線形であること */
@@ -125,11 +126,13 @@ static void test_finc_cw(void)
 		{
 			const double t = 0.3 * tr;
 			const double s = 0.5 * (1 - cos(PI * t / tr));
-			const double ds = 0.5 * (PI / tr) * sin(PI * t / tr);
+			const double tm = t - 0.5 * dt;     /* dfi は区間 [t - dt, t] の中点 */
+			const double sm = 0.5 * (1 - cos(PI * tm / tr));
+			const double ds = 0.5 * (PI / tr) * sin(PI * tm / tr);
 			finc(0.0, 0.0, 0.0, t, r0, ri, fc, ai, dt, &fi, &dfi);
 			CHECK_REL(fi, e0 * fc * s * sin(omega * t), 1e-5);
-			CHECK_REL(dfi, dt * e0 * fc * ((ds * sin(omega * t))
-				+ (s * omega * cos(omega * t))), 1e-5);
+			CHECK_REL(dfi, dt * e0 * fc * ((ds * sin(omega * tm))
+				+ (sm * omega * cos(omega * tm))), 1e-5);
 		}
 
 		/* ランプ終了後は包絡線が 1 で飽和する : |fi| <= E0 かつ
@@ -157,15 +160,17 @@ static void test_finc_cw(void)
 			CHECK(fabs((double)fi) < 0.1 * e0);
 		}
 
-		/* dfi = dt * d(fi)/dt (CW 分岐でも成立すること) */
+		/* dfi = fi(t) - fi(t - dt) (CW 分岐でも成立すること)。1 周期を 40 刻みにして、
+		   定常とランプの途中の両方で見る。残差は (ω dt)^2 / 24 = 1e-3 の大きさ */
 		{
-			const double t = 2 * tr;
-			const double h = 1.0e-4 / omega;
-			real_t fp, fm, dummy, d0;
-			finc(0.0, 0.0, 0.0, t + h, r0, ri, fc, ai, dt, &fp, &dummy);
-			finc(0.0, 0.0, 0.0, t - h, r0, ri, fc, ai, dt, &fm, &dummy);
-			finc(0.0, 0.0, 0.0, t, r0, ri, fc, ai, dt, &dummy, &d0);
-			CHECK_REL(d0, dt * (fp - fm) / (2 * h), 1e-2);
+			const double dt40 = (2 * PI / omega) / 40;
+			const double tt[2] = {2.03 * tr, 0.43 * tr};
+			for (int k = 0; k < 2; k++) {
+				real_t f1, f0, d1, dummy;
+				finc(0.0, 0.0, 0.0, tt[k], r0, ri, fc, ai, dt40, &f1, &d1);
+				finc(0.0, 0.0, 0.0, tt[k] - dt40, r0, ri, fc, ai, dt40, &f0, &dummy);
+				CHECK_NEAR(d1, f1 - f0, 3e-3 * e0 * omega * dt40);
+			}
 		}
 
 		/* +Z 伝搬の遅延が z 方向にのみ効くこと */

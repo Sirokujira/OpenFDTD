@@ -70,26 +70,44 @@ static int idval(int c, int i, int j, int k)
 /*
 発熱密度 power_loss() / power_loss_log() (sol/setupDft.c)
 
-期待値は定義 p = Σ_成分 (σ_e |E|^2 + σ_m |H|^2) / 2 を、節点の値 cval() と
-材料番号 idval() から直接求める。成分ごとに材料番号が違うので、別の成分・別の
-節点の材料を引くと合わない。余白の DFT は -1、材料番号は 3 (σ が最大) にして
-あり、余白を読んでも合わない。
+期待値は定義 p = Σ_成分 (σ_e |E|^2 + σ_m |H/η0|^2) / 2 を、節点の値 cval() と
+材料番号 idval() から直接求める (FDTD の H は η0 倍した値)。成分ごとに材料番号が
+違うので、別の成分・別の節点の材料を引くと合わない。余白の DFT は -1、材料番号は 3
+(σ が最大) にしてあり、余白を読んでも合わない。端の節点で面の外側に出る成分は数えない。
+
+平面波入射では、成分の定義位置の入射界 (振幅 pol、位相は領域の中心が基準) を足した
+全界で数える。入射界は波の進む向きに k だけ位相が遅れる (exp(-j k r・ri))。
 */
 static double ploss_expect(const double es[4], const double ms[4], int ifreq, int i, int j, int k)
 {
+	const double eta0 = 2.99792458e8 * 4e-7 * 3.14159265358979323846;
+	const int half[6][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0, 1, 1}, {1, 0, 1}, {1, 1, 0}};
 	double p = 0;
 	for (int c = 0; c < 6; c++) {
-		const double re = cval(c / 3, ifreq, c % 3, 0, i, j, k);
-		const double im = cval(c / 3, ifreq, c % 3, 1, i, j, k);
+		if ((half[c][0] && (i == Nx)) || (half[c][1] && (j == Ny)) || (half[c][2] && (k == Nz))) continue;
+		double re = cval(c / 3, ifreq, c % 3, 0, i, j, k);
+		double im = cval(c / 3, ifreq, c % 3, 1, i, j, k);
+		if (IPlanewave) {
+			const double x = half[c][0] ? (Xn[i] + Xn[i + 1]) / 2 : Xn[i];
+			const double y = half[c][1] ? (Yn[j] + Yn[j + 1]) / 2 : Yn[j];
+			const double z = half[c][2] ? (Zn[k] + Zn[k + 1]) / 2 : Zn[k];
+			const double path = ((x - ((Xn[0] + Xn[Nx]) / 2)) * Planewave.ri[0])
+			                  + ((y - ((Yn[0] + Yn[Ny]) / 2)) * Planewave.ri[1])
+			                  + ((z - ((Zn[0] + Zn[Nz]) / 2)) * Planewave.ri[2]);
+			const double a = (c < 3) ? Planewave.ei[c] : Planewave.hi[c - 3];
+			const double ph = -2 * 3.14159265358979323846 * Freq2[ifreq] * path / 2.99792458e8;
+			re += a * cos(ph);
+			im += a * sin(ph);
+		}
 		const int m = idval(c, i, j, k);
-		p += 0.5 * ((c < 3) ? es[m] : ms[m]) * ((re * re) + (im * im));
+		p += 0.5 * ((c < 3) ? es[m] : ms[m] / (eta0 * eta0)) * ((re * re) + (im * im));
 	}
 	return p;
 }
 
 static void test_power_loss(float *cf[12])
 {
-	const double es[4] = {0, 0.3, 1.7, 40}, ms[4] = {0.05, 0, 2.5, 70};
+	const double es[4] = {0, 0.3, 1.7, 40}, ms[4] = {0.05e6, 0, 2.5e6, 70e6};
 	material_t *material0 = Material;
 	const int64_t nmaterial0 = NMaterial;
 
@@ -131,7 +149,7 @@ static void test_power_loss(float *cf[12])
 		for (int j = r[2]; j <= r[3]; j++) {
 		for (int k = r[4]; k <= r[5]; k++) {
 			const double e = ploss_expect(es, ms, ifreq, i, j, k);
-			ok &= (fabs(p[n++] - e) <= 1e-12 * e);
+			ok &= (fabs(p[n++] - e) <= 1e-9 * e);
 		}
 		}
 		}
@@ -170,6 +188,72 @@ static void test_power_loss(float *cf[12])
 			Xn[3] = x3; Zn[1] = z1;
 		}
 		free(p);
+	}
+
+	/* 平面波入射 : 散乱界 (cval) に入射界を足した全界で数える。
+	   場の値を小さくして入射界 (振幅 1) が効くようにする */
+	{
+		const planewave_t planewave0 = Planewave;
+		const double ri[3] = {0.36, -0.48, 0.8};
+		const double ei[3] = {0.8, 0.6, 0}, hi[3] = {-0.48, 0.64, 0.6};
+		for (int d = 0; d < 3; d++) {
+			Planewave.ri[d] = ri[d];
+			Planewave.ei[d] = 3e5 * ei[d];
+			Planewave.hi[d] = 3e5 * hi[d];
+		}
+		IPlanewave = 1;
+		double *p = power_loss(0, Nx, 0, Ny, 0, Nz);
+		CHECK(p != NULL);
+		int ok = 1;
+		int64_t n = 0;
+		for (int ifreq = 0; ifreq < NF; ifreq++) {
+		for (int i = 0; i <= Nx; i++) {
+		for (int j = 0; j <= Ny; j++) {
+		for (int k = 0; k <= Nz; k++) {
+			const double e = ploss_expect(es, ms, ifreq, i, j, k);
+			ok &= (fabs(p[n++] - e) <= 1e-9 * e);
+		}
+		}
+		}
+		}
+		CHECK(ok);
+		free(p);
+		IPlanewave = 0;
+		Planewave = planewave0;
+	}
+
+	/* 分散材料 (type = 2) : eps = einf + ae/(jw) + be/(ce + jw) の虚部を導電率に直す。
+	   esgm は読まない */
+	{
+		const double ae = 2e10, be = 3e10, ce = 4e9;
+		double *q[2];
+		for (int f = 0; f < 2; f++) {
+			Material[2].type = 2;
+			Material[2].ae = ae; Material[2].be = be; Material[2].ce = ce; Material[2].einf = 2;
+			Material[2].esgm = f * 1e3;
+			q[f] = power_loss(0, Nx, 0, Ny, 0, Nz);
+			CHECK(q[f] != NULL);
+		}
+		int ok = 1;
+		int64_t n = 0;
+		for (int ifreq = 0; ifreq < NF; ifreq++) {
+			const double w = 2 * 3.14159265358979323846 * Freq2[ifreq];
+			/* ε'' = -Im{ae/(jw) + be/(ce + jw)}、σ = w ε0 ε'' */
+			const double sg = w * 8.854187817620389e-12 * ((ae / w) + (be * w / ((ce * ce) + (w * w))));
+			const double esd[4] = {es[0], es[1], sg, es[3]};
+			for (int i = 0; i <= Nx; i++) {
+			for (int j = 0; j <= Ny; j++) {
+			for (int k = 0; k <= Nz; k++) {
+				const double e = ploss_expect(esd, ms, ifreq, i, j, k);
+				ok &= (fabs(q[0][n] - e) <= 1e-8 * e) && (q[1][n] == q[0][n]);
+				n++;
+			}
+			}
+			}
+		}
+		CHECK(ok);
+		free(q[0]);
+		free(q[1]);
 	}
 
 	/* 周波数 2 が無ければ NULL で、ログにも HDF5 にも何も出さない */

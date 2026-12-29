@@ -32,32 +32,30 @@ static void finc_cuda_cw(
 	// CW 正弦波源 (waveamp キー指定時)
 	// f(t) = E0 * s(t) * sin(ωt), s(t) : raised-cosine ランプ (0 <= t <= tr)
 	if (wamp > 0) {
-		if (t <= 0) {
-			*fi  = 0;
-			*dfi = 0;
-			return;
-		}
 		const real_t tr = FINC_CUDA_CW_RAMP_CYCLES * (2 * pi / womega);
-		real_t s, ds;
-		if (t < tr) {
-			s  = (real_t)0.5 * (1 - (real_t)cos(pi * t / tr));
-			ds = (real_t)0.5 * (pi / tr) * (real_t)sin(pi * t / tr);
+		const real_t tm = t - ((real_t)0.5 * dt);
+		*fi  = 0;
+		*dfi = 0;
+		if (t > 0) {
+			const real_t s = (t < tr) ? (real_t)0.5 * (1 - (real_t)cos(pi * t / tr)) : 1;
+			*fi = wamp * fc * s * (real_t)sin(womega * t);
 		}
-		else {
-			s  = 1;
-			ds = 0;
+		if (tm > 0) {
+			const real_t s  = (tm < tr) ? (real_t)0.5 * (1 - (real_t)cos(pi * tm / tr)) : 1;
+			const real_t ds = (tm < tr) ? (real_t)0.5 * (pi / tr) * (real_t)sin(pi * tm / tr) : 0;
+			*dfi = dt * wamp * fc * ((ds * (real_t)sin(womega * tm))
+			                       + (s * womega * (real_t)cos(womega * tm)));
 		}
-		const real_t sn = (real_t)sin(womega * t);
-		const real_t cs = (real_t)cos(womega * t);
-		*fi  = wamp * fc * s * sn;
-		*dfi = dt * wamp * fc * ((ds * sn) + (s * womega * cs));
 		return;
 	}
 
 	const real_t at = ai * t;
 	const real_t ex = (at * at < 16) ? (real_t)exp(-at * at) : 0;
 	*fi = at * ex * fc;
-	*dfi = dt * ai * (1 - 2 * at * at) * ex * fc;
+	// dfi は 1 ステップの増分 fi(t) - fi(t - dt) : 区間の中点の微分 (finc.h と同じ)
+	const real_t am = ai * (t - ((real_t)0.5 * dt));
+	const real_t em = (am * am < 16) ? (real_t)exp(-am * am) : 0;
+	*dfi = dt * ai * (1 - 2 * am * am) * em * fc;
 }
 
 

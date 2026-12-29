@@ -66,6 +66,26 @@ void setupDft(void)
 }
 
 
+// |a + 入射界|^2。a は散乱界の DFT (float の実部と虚部)。二乗は double で取る。
+//
+// 平面波入射は散乱界で解くので、近傍界 DFT には入射界が入っていない。
+// (x,y,z) は成分の定義位置、pol は入射界の成分 (Planewave.ei / hi)。位相の基準は
+// 後処理 (post/planewave.c) と同じ解析領域の中心で、給電の場合は a がそのまま全界。
+static double totalfield2(float re, float im, double kwave, const double c[3], double pol, double x, double y, double z)
+{
+	double r = re;
+	double i = im;
+	if (IPlanewave) {
+		const double phase = kwave * ((x - c[0]) * Planewave.ri[0]
+		                            + (y - c[1]) * Planewave.ri[1]
+		                            + (z - c[2]) * Planewave.ri[2]);
+		r += pol * cos(phase);
+		i -= pol * sin(phase);
+	}
+	return (r * r) + (i * i);
+}
+
+
 // 発熱密度 (4 実装で共用)
 //
 // 節点 [i0,i1] x [j0,j1] x [k0,k1] (両端を含む) の発熱密度
@@ -75,6 +95,11 @@ void setupDft(void)
 //
 // σ_e は導電率 [S/m] (material の esgm)、σ_m は磁気導電率 [Ω/m] (同 msgm) で、
 // FDTD の損失項そのものなので μ'' を別に与える必要はない (σ_m = ω μ'')。
+// 分散材料 (type = 2) は eps(ω) = einf + ae / (jω) + be / (ce + jω) の虚部から
+// σ_e = ω ε0 ε'' = ε0 (ae + be ω^2 / (ce^2 + ω^2)) とする。
+// E と H は全界 (平面波入射では散乱界 + 入射界)。
+// **FDTD の H は η0 倍した値** (|E| と同じ単位) なので、H の項は η0^2 で割る。
+// 二光子吸収 (tpa) の損失は入らない。
 // Yee 格子では 6 成分がそれぞれ別の位置にあり、材料 ID も成分ごとに独立の
 // 配列 (iEx..iHz) を持つので、成分ごとに自分の位置の材料を引く。
 // PEC (id = 1) は場が 0 なので寄与しない。
@@ -97,12 +122,21 @@ double *power_loss(int i0, int i1, int j0, int j1, int k0, int k1)
 		fflush(stderr);
 		exit(1);
 	}
-	for (int64_t m = 0; m < NMaterial; m++) {
-		esgm[m] = Material[m].esgm;
-		msgm[m] = Material[m].msgm;
-	}
+
+	const double c[3] = {(Xn[0] + Xn[Nx]) / 2, (Yn[0] + Yn[Ny]) / 2, (Zn[0] + Zn[Nz]) / 2};
 
 	for (int ifreq = 0; ifreq < NFreq2; ifreq++) {
+		const double omega = 2 * PI * Freq2[ifreq];
+		const double kwave = omega / C;
+		for (int64_t m = 0; m < NMaterial; m++) {
+			esgm[m] = Material[m].esgm;
+			if (Material[m].type == 2) {
+				const double ce = Material[m].ce;
+				esgm[m] = EPS0 * (Material[m].ae + (Material[m].be * omega * omega / ((ce * ce) + (omega * omega))));
+			}
+			msgm[m] = Material[m].msgm / (ETA0 * ETA0);
+		}
+
 		int i;
 #ifdef _OPENMP
 #pragma omp parallel for
@@ -112,23 +146,26 @@ double *power_loss(int i0, int i1, int j0, int j1, int k0, int k1)
 		for (int k = k0; k <= k1; k++) {
 			const int64_t m = NA(i, j, k);
 			const int64_t n = (ifreq * NN) + m;
+			const double x = Xn[i], y = Yn[j], z = Zn[k];
+			double sum = 0;
 
-			// DFT 配列は float。二乗は double で取る
-			const double ex2 = ((double)cEx_r[n] * cEx_r[n]) + ((double)cEx_i[n] * cEx_i[n]);
-			const double ey2 = ((double)cEy_r[n] * cEy_r[n]) + ((double)cEy_i[n] * cEy_i[n]);
-			const double ez2 = ((double)cEz_r[n] * cEz_r[n]) + ((double)cEz_i[n] * cEz_i[n]);
-			const double pe = (esgm[iEx[m]] * ex2)
-			                + (esgm[iEy[m]] * ey2)
-			                + (esgm[iEz[m]] * ez2);
+			// 端の節点では面の外側の半セルに成分が無い (Xc[Nx] 等は存在しない)。
+			// そこの DFT は 0 なので読み飛ばす
+			double s;
+			if ((i < Nx) && ((s = esgm[iEx[m]]) != 0))
+				sum += s * totalfield2(cEx_r[n], cEx_i[n], kwave, c, Planewave.ei[0], Xc[i], y, z);
+			if ((j < Ny) && ((s = esgm[iEy[m]]) != 0))
+				sum += s * totalfield2(cEy_r[n], cEy_i[n], kwave, c, Planewave.ei[1], x, Yc[j], z);
+			if ((k < Nz) && ((s = esgm[iEz[m]]) != 0))
+				sum += s * totalfield2(cEz_r[n], cEz_i[n], kwave, c, Planewave.ei[2], x, y, Zc[k]);
+			if ((j < Ny) && (k < Nz) && ((s = msgm[iHx[m]]) != 0))
+				sum += s * totalfield2(cHx_r[n], cHx_i[n], kwave, c, Planewave.hi[0], x, Yc[j], Zc[k]);
+			if ((k < Nz) && (i < Nx) && ((s = msgm[iHy[m]]) != 0))
+				sum += s * totalfield2(cHy_r[n], cHy_i[n], kwave, c, Planewave.hi[1], Xc[i], y, Zc[k]);
+			if ((i < Nx) && (j < Ny) && ((s = msgm[iHz[m]]) != 0))
+				sum += s * totalfield2(cHz_r[n], cHz_i[n], kwave, c, Planewave.hi[2], Xc[i], Yc[j], z);
 
-			const double hx2 = ((double)cHx_r[n] * cHx_r[n]) + ((double)cHx_i[n] * cHx_i[n]);
-			const double hy2 = ((double)cHy_r[n] * cHy_r[n]) + ((double)cHy_i[n] * cHy_i[n]);
-			const double hz2 = ((double)cHz_r[n] * cHz_r[n]) + ((double)cHz_i[n] * cHz_i[n]);
-			const double pm = (msgm[iHx[m]] * hx2)
-			                + (msgm[iHy[m]] * hy2)
-			                + (msgm[iHz[m]] * hz2);
-
-			p[(ifreq * nbox) + ((((i - i0) * nj) + (j - j0)) * nk) + (k - k0)] = 0.5 * (pe + pm);
+			p[(ifreq * nbox) + ((((i - i0) * nj) + (j - j0)) * nk) + (k - k0)] = 0.5 * sum;
 		}
 		}
 		}

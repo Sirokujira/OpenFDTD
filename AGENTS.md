@@ -29,6 +29,8 @@ sh data/sample/sphere_rcs_check.sh       "$PWD/bin/ofd" /tmp/rcs-check     # 平
 sh data/sample/pml_reflection_check.sh   "$PWD/bin/ofd" /tmp/pml-check     # PML 反射 vs 大領域の参照
 sh data/sample/dipole_gain_check.sh      "$PWD/bin/ofd" /tmp/gain-check    # 遠方界の利得 (∮G=4π, 2.15 dBi)
 sh data/sample/pec_plate_check.sh        "$PWD/bin/ofd" /tmp/pec-check     # 平面波の全電界 (定在波 2|sin kz|)
+sh data/sample/slab_rt_check.sh          "$PWD/bin/ofd" /tmp/slab-check    # 誘電体・磁性体の板の反射 0.6 / 透過 0.8
+sh data/sample/slab_loss_check.sh        "$PWD/bin/ofd" /tmp/slab-loss     # 発熱密度の絶対値 (損失板の吸収率 vs 解析解)
 sh data/sample/hdf5_post_check.sh        "$PWD/bin/ofd" /tmp/h5post-check  # ofd_post -h5 が ofd.out と同じ出力
 sh data/sample/thread_check.sh          "$PWD/bin/ofd" /tmp/thread-check  # -n 1 と -n 4 でログが一致 (OpenMP の競合)
 sh data/sample/datalib_check.sh         "$PWD/bin/ofd" /tmp/datalib-check  # datalib (.ofd を作る C API) のサンプルが手書きの .ofd と同じ結果
@@ -225,7 +227,10 @@ Windows は vcpkg (`hdf5[core,zlib]:x64-windows-static-md`)。szip は libaec �
 
 - 発熱密度 (`Thermal: dissipated` と HDF5 の `/loss`) は 4 実装とも対応。計算は共通の
   `power_loss()` (`sol/setupDft.c`)、MPI の集約は `comm_loss()` (`mpi/comm.c`)。
-  値は入射振幅 1 あたりの相対量。温度分布は計算しない (理由は README の「発熱密度」)。
+  値は入射振幅 1 あたりの相対量。FDTD の H は η0 倍した値なので H の項は η0² で割る、
+  平面波入射の DFT は散乱界なので入射界を足す、分散材料は ε の虚部を σ に直す
+  (どれを落としても `slab_loss_check.sh` が落ちる)。HDF5 の H も η0 倍のまま、平面波では散乱界。
+  温度分布は計算しない (理由は README の「発熱密度」)。
 - `datalib/` (`.ofd` をプログラム生成する C API) が対応するのは本家のキーのみ。このリポジトリで
   足した `tpa` / `waveamp` / `hdf5` / `plot3dgeom` を書く関数は無い。
 - 遠方界の正規化は、給電では半波長ダイポールの放射電力と利得 (±3%、`dipole_gain_check.sh`)、
