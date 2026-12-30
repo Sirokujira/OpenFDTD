@@ -618,7 +618,7 @@ sh data/sample/gpu_emu_check.sh /tmp/gpu-emu /tmp/gpu-emu-check
 転送の向きや `d_Param` の転送漏れ・grid の不足を検出します。実機の丸め、同時実行でだけ
 起きる競合、ドライバの問題は見られないので、下の実機確認は省けません。
 
-まとめて走らせるには `data/sample/gpu_check.sh` を使います (下の 1〜4 に加えて
+まとめて走らせるには `data/sample/gpu_check.sh` を使います (下の 1〜5 に加えて
 `-cpu` との透過率の比較までを行い、`<作業>/gpu_check_summary.txt` に結果を残します。
 MPI のランチャは `mpirun` / `mpiexec` を自動で選びます):
 
@@ -640,9 +640,9 @@ sh data/sample/tpa_slab_check.sh "$B/ofd_cuda.exe" /tmp/gpu-tpa
 OFD_ARGS="-um" sh data/sample/tpa_slab_check.sh "$B/ofd_cuda.exe" /tmp/gpu-tpa-um
 
 # 2. CUDA+MPI の領域分割 (TPA の成分間の E 交換。分割は GPU 1 枚でも走る)
-MPIRUN=mpiexec MPIRUN_OPTS=" " DECOMP_LIST="1 1 1;1 1 2;2 1 1;1 2 1" \
+MPIRUN=mpiexec MPIRUN_OPTS=" " DECOMP_LIST="1 1 1;1 1 2;2 1 1;1 2 1;1 2 2" \
   sh data/sample/tpa_decomp_check.sh "$B/ofd_cuda_mpi.exe" /tmp/gpu-tpa-decomp
-MPIRUN=mpiexec MPIRUN_OPTS=" " DECOMP_LIST="1 1 1;1 1 2;2 1 1;1 2 1" CONV_TOL=1e-4 \
+MPIRUN=mpiexec MPIRUN_OPTS=" " DECOMP_LIST="1 1 1;1 1 2;2 1 1;1 2 1;1 2 2" CONV_TOL=1e-4 \
   sh data/sample/decomp_check.sh "$B/ofd_cuda_mpi.exe" /tmp/gpu-decomp
 
 # 3. HDF5 から後処理 (スナップショットを host へ写す経路)
@@ -650,6 +650,10 @@ sh data/sample/hdf5_post_check.sh "$B/ofd_cuda.exe" /tmp/gpu-h5post
 
 # 4. 発熱密度 (近傍界 DFT を host へ写す経路)
 sh data/sample/thermal_material_check.sh "$B/ofd_cuda.exe" /tmp/gpu-thermal
+
+# 5. 板の反射・透過 (入射波 finc_cuda.h) と発熱密度の絶対値
+sh data/sample/slab_rt_check.sh "$B/ofd_cuda.exe" /tmp/gpu-slab
+sh data/sample/slab_loss_check.sh "$B/ofd_cuda.exe" /tmp/gpu-slab-loss
 ```
 
 合格の基準:
@@ -657,7 +661,7 @@ sh data/sample/thermal_material_check.sh "$B/ofd_cuda.exe" /tmp/gpu-thermal
 - どの実行も `normal end` まで進むこと (0xC0000005 などで落ちないこと)
 - 1 の 3 点が解析解の ±7% に入ること。透過率は `-cpu` の値 (0.626707) と
   float の精度の範囲 (6 桁目まで) で一致すること
-- 2 / 3 / 4 が `passed` で終わること。2 の透過率は分割によらず同じ値になること
+- 2 / 3 / 4 / 5 が `passed` で終わること。2 の透過率は分割によらず同じ値になること
   (観測点 1 点の値の最大なので総和の順序に依存しない)
 
 確認したら、日付・環境・結果を上の段落と CLAUDE.md / AGENTS.md の CI の節に

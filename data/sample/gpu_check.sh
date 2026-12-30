@@ -13,8 +13,11 @@
 #      → 1 / 2 の透過率が 3 と相対 1e-5 以内 (float の 6 桁目まで) で一致すること
 #   4. tpa_decomp_check ofd_cuda_mpi   HDM   TPA の成分間 E 交換 (分割によらず一致)
 #   5. decomp_check     ofd_cuda_mpi   HDM   3 次元の問題で分割によらず一致
+#      (1 2 2 = 4 プロセスも見る。2 方向以上に分けたときだけ出る集約の誤りがあったため)
 #   6. hdf5_post_check  ofd_cuda       HDM   スナップショットを host へ写す経路
 #   7. thermal_material_check ofd_cuda HDM   発熱密度 (近傍界 DFT を host へ写す経路)
+#   8. slab_rt_check    ofd_cuda       HDM   誘電体・磁性体の板の反射と透過 (入射波 finc_cuda.h)
+#   9. slab_loss_check  ofd_cuda       HDM   発熱密度の絶対値 (損失板の吸収率の解析解)
 # ofd_cuda_mpi が無ければ 4 / 5 は飛ばす (SKIP と表示する)。
 #
 # 使い方 : gpu_check.sh <ofd_cuda / ofd_cuda_mpi / ofd_post / ofd_h5check のあるディレクトリ> [作業ディレクトリ]
@@ -25,7 +28,7 @@
 #
 # 環境変数:
 #   CUDA_VISIBLE_DEVICES … 使う GPU を選ぶ (CUDA の標準の変数。-device は ofd_cuda_mpi に無い)
-#   DECOMP_LIST … 4 / 5 の分割 (既定: "1 1 1;1 1 2;2 1 1;1 2 1")
+#   DECOMP_LIST … 4 / 5 の分割 (既定: "1 1 1;1 1 2;2 1 1;1 2 1;1 2 2")
 #
 # 結果は <作業ディレクトリ>/gpu_check_summary.txt にも書く。不具合の報告には
 # これと各段の作業ディレクトリの ofd.log を添える。
@@ -75,7 +78,7 @@ if [ -z "${MPIRUN:-}" ]; then
 	fi
 fi
 export MPIRUN MPIRUN_OPTS
-export DECOMP_LIST="${DECOMP_LIST:-1 1 1;1 1 2;2 1 1;1 2 1}"
+export DECOMP_LIST="${DECOMP_LIST:-1 1 1;1 1 2;2 1 1;1 2 1;1 2 2}"
 export OFD_POST="$POST"
 
 : > "$SUMMARY"
@@ -151,6 +154,10 @@ run hdf5_post env OFD_ARGS="" sh "$HERE/hdf5_post_check.sh" "$CUDA" "$WORK/hdf5_
 
 # 7. 発熱密度
 run thermal env OFD_ARGS="" sh "$HERE/thermal_material_check.sh" "$CUDA" "$WORK/thermal"
+
+# 8-9. 板の反射・透過と、発熱密度の絶対値
+run slab_rt   env OFD_ARGS="" sh "$HERE/slab_rt_check.sh"   "$CUDA" "$WORK/slab_rt"
+run slab_loss env OFD_ARGS="" sh "$HERE/slab_loss_check.sh" "$CUDA" "$WORK/slab_loss"
 
 say ""
 if [ "$fail" -ne 0 ]; then
