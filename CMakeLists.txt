@@ -391,7 +391,6 @@ else()
             ${CMAKE_SOURCE_DIR}/sol/initfield.c
             ${CMAKE_SOURCE_DIR}/sol/input_data.c
             ${CMAKE_SOURCE_DIR}/sol/input2.c
-            ${CMAKE_SOURCE_DIR}/sol/Makefile
             ${CMAKE_SOURCE_DIR}/sol/memallocfree1.c
             ${CMAKE_SOURCE_DIR}/sol/memallocfree2.c
             ${CMAKE_SOURCE_DIR}/sol/memallocfree3.c
