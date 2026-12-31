@@ -109,8 +109,10 @@ static void args(int argc, char *argv[],
 			UseHdf5 = 1;
 		}
 		else if (!strcmp(*argv, "-out")) {
-			argc--;
-			strcpy(fn_out, *++argv);
+			if (argc > 1) {  // 値が無ければ無視する
+				argc--;
+				strcpy(fn_out, *++argv);
+			}
 		}
 		else if (!strcmp(*argv, "--help")) {
 			printf("%s\n", usage);

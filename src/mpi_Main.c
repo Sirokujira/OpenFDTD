@@ -184,9 +184,9 @@ static void args(int argc, char *argv[],
 			}
 		}
 		else if (!strcmp(*argv, "-p")) {
-			if (--argc) Npx = atoi(*++argv);
-			if (--argc) Npy = atoi(*++argv);
-			if (--argc) Npz = atoi(*++argv);
+			if (argc > 1) {argc--; Npx = atoi(*++argv);}
+			if (argc > 1) {argc--; Npy = atoi(*++argv);}
+			if (argc > 1) {argc--; Npz = atoi(*++argv);}
 		}
 		else if (!strcmp(*argv, "-no-vector")) {
 			VECTOR = 0;
@@ -198,8 +198,10 @@ static void args(int argc, char *argv[],
 			*prompt = 1;
 		}
 		else if (!strcmp(*argv, "-out")) {
-			argc--;
-			strcpy(fn_out, *++argv);
+			if (argc > 1) {  // 値が無ければ無視する
+				argc--;
+				strcpy(fn_out, *++argv);
+			}
 		}
 		else if (!strcmp(*argv, "--help")) {
 			if (commRank == 0) {

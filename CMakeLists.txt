@@ -575,6 +575,7 @@ if (WITH_TESTS)
         ${CMAKE_SOURCE_DIR}/tests/test_postdata.c
         ${CMAKE_SOURCE_DIR}/tests/test_readhdf5.c
         ${CMAKE_SOURCE_DIR}/tests/test_ev2d.c
+        ${CMAKE_SOURCE_DIR}/tests/test_postplot.c
         ${CMAKE_SOURCE_DIR}/tests/test_ev3dlib.c
         ${CMAKE_SOURCE_DIR}/tests/test_solve.c
         ${CMAKE_SOURCE_DIR}/tests/test_datalib.c
@@ -649,6 +650,12 @@ if (WITH_TESTS)
         ${CMAKE_SOURCE_DIR}/post/readhdf5.c
         ${CMAKE_SOURCE_DIR}/post/ev2d.c
         ${CMAKE_SOURCE_DIR}/post/ev2dlib.c
+        ${CMAKE_SOURCE_DIR}/post/plot2dFeed.c
+        ${CMAKE_SOURCE_DIR}/post/plot2dPoint.c
+        ${CMAKE_SOURCE_DIR}/post/plot2dFreq0.c
+        ${CMAKE_SOURCE_DIR}/post/outputNear2d.c
+        ${CMAKE_SOURCE_DIR}/post/plot2dNear2d0.c
+        ${CMAKE_SOURCE_DIR}/post/plot3dNear2d0.c
         ${CMAKE_SOURCE_DIR}/post/ev3dlib.c
         ${CMAKE_SOURCE_DIR}/sol/memallocfree1.c
         ${CMAKE_SOURCE_DIR}/sol/initfield.c
@@ -673,7 +680,7 @@ if (WITH_TESTS)
 
     # テスト名は tests/test_main.c のテーブルと対応している。
     # 1 件ずつ add_test することで、どれが落ちたか CTest の出力で分かる。
-    foreach(t complex finc utils vfeed ingeometry geomlines setupid farfield outputzin outputspara outputcoupling outputcross dispersion pml mur pbc feedload update observe setup input tpa size vector outfile alloc monitor plot3d hdf5 post postdata readhdf5 ev2d ev3dlib solve datalib)
+    foreach(t complex finc utils vfeed ingeometry geomlines setupid farfield outputzin outputspara outputcoupling outputcross dispersion pml mur pbc feedload update observe setup input tpa size vector outfile alloc monitor plot3d hdf5 post postdata readhdf5 ev2d postplot ev3dlib solve datalib)
         add_test(NAME ${t} COMMAND ofd_tests ${t})
     endforeach()
     # 同じ名前の time_series_data.h5 を書いて消すので、ctest -j でも同時に走らせない

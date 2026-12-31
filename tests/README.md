@@ -64,6 +64,7 @@ ctest --test-dir build --output-on-failure   # 全件
 | `postdata` | `post/post_data.c` | ofd_post の入力の解釈。ソルバーや未知のキーを無視、`#` と空行、`end` 以降を読まない、LF / CRLF、plotfar1d (X/Y/Z と V/H の固定角)・plotnear1d/2d・plotzin 等の自動/指定スケール・near2dzoom の並べ替え、既定値が前回の値を残さないこと、誤り 10 通りで 1 を返すこと |
 | `readhdf5` | `post/readhdf5.c` | HDF5 の読み手 (`ofd_post -h5`) と書き手 `sol/outputHdf5.c` の往復。`/post` (余白込みの近傍界 DFT・給電・入力電力) と戻り値も。格子の大きさ・配列レイアウト (int64)・Dt・平面波・格子座標・収束履歴・給電の時系列・周波数・形状の線分と材料 id・等価面・Title が書いた値のまま戻ること |
 | `ev2d` | `post/ev2d.c`, `post/ev2dlib.c` | ofd_post の 2D 作図。ev2 形式 (ページ・色の行は変わったときだけ・線分/三角形/四角形/文字列)、空ページを作らない、1 万件を超える確保の追加、HTML 版のページ数。格子 (外枠の黒 4 本 + 灰の内側の線)、関数のグラフの一次変換と枠での切り詰め、色の割り当て (白黒・20 段のカラー表と範囲外の切り詰め) |
+| `postplot` | `post/plot2dFeed.c`, `post/plot2dPoint.c`, `post/plot2dFreq0.c`, `post/outputNear2d.c`, `post/plot2dNear2d0.c` | 図に描いた線・面の値。給電点・観測点の波形 (log 8 桁、下端で切り詰め) とスペクトル (最大値で正規化)、周波数特性の指定スケール、近傍界の動画 (`near2dframe`。瞬時値 \|f\| cos(arg f + 2πk/N)、全ページ共通の自動スケール、1 番目の面と周波数だけ、拡大・dB・H)。19 通りの変異で検出を確認 |
 | `ev3dlib` | `post/ev3dlib.c` | 遠方界の 3D パターン r(θ,φ) の面。各頂点が距離 r + off・向き (θ,φ) にあり 4 頂点の順が約束どおり、負の値を含むときの持ち上げ、色が平均 / 最大で決まる |
 | `solve` | `sol/solve.c` | 時間ループの約束。平均値の記録 (nout ごとと、nout の倍数でない最終ステップ)、E と H の両方が閾値を下回った最初の記録で止まること、converged / max steps の表示、実行ステップ数 Ntime、記録ごとの HDF5 スナップショット、給電の時系列が実行したステップぶん埋まること (物理は検証スクリプトが解析解と比べる) |
 | `datalib` | `datalib/ofd_datalib.c` | `.ofd` を作る C API。全関数に違う値を渡し、書いた .ofd を本物の読み手 `input_data()` / `post_data()` に通して値が戻ること (9 桁の実数、材料・形状 14 種のうち 10 種、`ofd_init()` のやり直し、上限の変更、1000 区間の長い行、読み手の上限を超えた行は誤り) |
@@ -108,7 +109,7 @@ ID 配列一式をテスト内で構築する。`tests/test_setupid.c` の
 
 リポジトリの全ソースが、次のどれかで検証されている。ユニットテストに
 つながっているファイルは CMakeLists.txt の `TEST_TARGET_SOURCES` が正本
-(sol/ の全 65 ファイルと post/ の 11 ファイル)。
+(sol/ の全 65 ファイルと post/ の 17 ファイル)。
 
 | ソース | 検証 |
 |---|---|
@@ -116,12 +117,12 @@ ID 配列一式をテスト内で構築する。`tests/test_setupid.c` の
 | `post/` の計算・入出力 (`calcFar1d/2d`, `calcNear1d/2d`, `planewave`, `post_data`, `readout`, `readhdf5`, `ev2d`, `ev2dlib`, `ev3dlib`) | ユニットテスト (`post` / `postdata` / `outfile` / `readhdf5` / `ev2d` / `ev3dlib`) |
 | `post/outputFar0d.c`, `outputFar1d.c`, `outputFar2d.c` | `dipole_gain_check.sh` が far0d/far1d/far2d.log の値を解析解と比べる (∮G = 4π、2.15 dBi、軸の零点、直線偏波の RHCP = LHCP = E − 3.01 dB) |
 | `post/outputNear1d.c`, `outputNear2d.c` | `pec_plate_check.sh` が near1d/near2d.log を定在波 2\|sin kz\| と比べる |
-| `post/plot2d*.c`, `plot3d*.c`, `post.c` (作図と振り分け) | 作図部品は `ev2d` / `ev3dlib`、全サンプルの ofd_post を ASan (`asan_check.sh`)、ofd.out と HDF5 の両経路で出力 (ev.ev2 / ev.ev3) がバイト単位で一致 (`hdf5_post_check.sh`) |
+| `post/plot2d*.c`, `plot3d*.c`, `post.c` (作図と振り分け) | 作図部品は `ev2d` / `ev3dlib`、波形・周波数特性・近傍界の図の値は `postplot`、全サンプルの ofd_post を ASan (`asan_check.sh`)、ofd.out と HDF5 の両経路で出力 (ev.ev2 / ev.ev3) がバイト単位で一致 (`hdf5_post_check.sh`) |
 | OpenMP 並列 (`sol/` の `#pragma omp`) | `thread_check.sh` が 8 通りのサンプルで `-n 1` と `-n 4` のログ・後処理出力の一致を見る。CPU 3 OS と MPI 2 プロセスで実行。`average.c` の reduction を外す変異で検出を確認。CUDA は `-n` が無く `-cpu` の更新ループも直列なので対象外 |
 | `mpi/*.c`, `src/mpi_Main.c` | CI build-mpi : 11 サンプル (給電・平面波・PML・観測点・負荷・周期境界 x/y と y/z・損失・x / y に一様でない TPA・分割面が交わる線の磁界) で x / y / z / 2×2×2 分割のログと後処理出力が 1 プロセスと一致 (`decomp_check.sh`)、dipole の 1/2 プロセス一致、分割の向きを変えた TPA の一致、TCP 経路、分割数過多のエラー、全検証スクリプトを 2 プロセスで |
 | `cuda/*.cu`, `cuda_mpi/*.cu`, `src/cuda*_Main.cu` | CI build-cuda : `-cpu` 実行で TPA・HDF5 構成・PML・vector・利得・定在波・HDF5 からの後処理 (CUDA+MPI は 2 プロセス)。GPU カーネルは `gpu_emu_check.sh` が代用層 (`tests/gpu_emu/`) で 11 入力 × HDM / UM / 逆順・ブロック 1 / `-vector` / x・y・z 2 分割を走らせ、`-cpu` との一致と全 39 カーネルの起動を見る (GPU 側だけの変異 13 種で検出を確認)。実機 GPU は 2026-08-21 に確認 (CLAUDE.md。GPU 側を触ったら HDM で一度走らせる) |
 | `python/` (`sol/`, `post/`, `datalib/`, `ofd.py`, `ofd_post.py`) | `python/tests/` の pytest と `compare_c.py` (23 件の入力で C 版と 0.2% 以内、`-vector`・4 スレッド・2 / 4 / 8 プロセス (x / y / z と複数方向の分割)、後処理のログ 7 種が C 版と同じこと)、`test_post_plot.py` (図の線・面・題名)。実機の GPU は未確認 |
 | `python/sol_cuda/` | `python/tests/gpu_emu_check.py`。`numba.cuda` の代用層 (`cuda_emu.py`) で全 57 カーネルを走らせ、CPU 版と `ofd.npz` を比べる (9 通り、2 プロセスを含む)。host と device の取り違え・範囲外参照・番地の順番への依存も検出する |
-| `src/sol_Main.c`, `src/post_Main.c` | 全検証スクリプトが ofd / ofd_post として起動する。`-h5` は `hdf5_post_check.sh` |
+| `src/sol_Main.c`, `src/post_Main.c` | 全検証スクリプトが ofd / ofd_post として起動する。`-h5` は `hdf5_post_check.sh`、引数の誤り・終了コード・`-html` は `cli_check.sh` (CUDA / MPI の `main` も同じ) |
 | `datalib/ofd_datalib.c`, `sample1.c`〜`sample3.c` | ユニットテスト (`datalib` / `datalib_error_*`)、`datalib_check.sh` がサンプルをソルバーまで流し手書きの .ofd と比べる (CPU 3 OS) |
 | `tools/h5check.c` | `pml_reflection_check.sh` / `hdf5_layout_check.sh` が 3 OS で使う |
