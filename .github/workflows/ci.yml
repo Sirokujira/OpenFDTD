@@ -90,6 +90,11 @@ jobs:
       - name: Validation test — post processing from HDF5
         run: sh data/sample/hdf5_post_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-h5post
 
+      # コマンドラインの扱い : 値の無い -out / -p で落ちないこと、誤った入力が 0 以外で終わること
+      # (data/sample/cli_check.sh)
+      - name: Validation test — command line
+        run: sh data/sample/cli_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-cli
+
       # OpenMP のスレッド数で結果が変わらないこと (-n 1 と -n 4 でログが一致。
       # 並列ループのデータ競合を検出する。data/sample/thread_check.sh)
       - name: Validation test — thread count invariance
@@ -248,6 +253,11 @@ jobs:
       # (/post の余白込み近傍界 DFT・給電・入力電力。data/sample/hdf5_post_check.sh)
       - name: Validation test — post processing from HDF5
         run: sh data/sample/hdf5_post_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-h5post
+
+      # コマンドラインの扱い : 値の無い -out / -p で落ちないこと、誤った入力が 0 以外で終わること
+      # (data/sample/cli_check.sh)
+      - name: Validation test — command line
+        run: sh data/sample/cli_check.sh "$GITHUB_WORKSPACE/bin/ofd" /tmp/smoke-cli
 
       # OpenMP のスレッド数で結果が変わらないこと (-n 1 と -n 4 でログが一致。
       # 並列ループのデータ競合を検出する。data/sample/thread_check.sh)
@@ -428,6 +438,12 @@ jobs:
       - name: Validation test — post processing from HDF5
         shell: bash
         run: sh data/sample/hdf5_post_check.sh "$GITHUB_WORKSPACE/bin/ofd.exe" /tmp/smoke-h5post
+
+      # コマンドラインの扱い : 値の無い -out / -p で落ちないこと、誤った入力が 0 以外で終わること
+      # (data/sample/cli_check.sh)
+      - name: Validation test — command line
+        shell: bash
+        run: sh data/sample/cli_check.sh "$GITHUB_WORKSPACE/bin/ofd.exe" /tmp/smoke-cli
 
       # OpenMP のスレッド数で結果が変わらないこと (-n 1 と -n 4 でログが一致。
       # 並列ループのデータ競合を検出する。data/sample/thread_check.sh)
@@ -614,6 +630,14 @@ jobs:
           OFD_ARGS: -p 1 1 2
         run: sh data/sample/hdf5_post_check.sh "$GITHUB_WORKSPACE/bin/ofd_mpi" /tmp/mpi-h5post
 
+      # コマンドラインの扱い : 値の無い -out / -p で落ちないこと、誤った入力が 0 以外で終わること
+      # (data/sample/cli_check.sh)
+      - name: Validation test — command line (2 processes)
+        env:
+          OFD_LAUNCHER: mpirun --oversubscribe -n 2
+          OFD_ARGS: -p 1 1 2
+        run: sh data/sample/cli_check.sh "$GITHUB_WORKSPACE/bin/ofd_mpi" /tmp/mpi-cli
+
       # OpenMP のスレッド数で結果が変わらないこと (2 プロセス × -n 1 / -n 4。
       # MPI の分割と sol/ の OpenMP ループの組み合わせ。data/sample/thread_check.sh)
       - name: Validation test — thread count invariance (2 processes)
@@ -775,6 +799,13 @@ jobs:
           OFD_ARGS: -cpu
         run: sh data/sample/hdf5_post_check.sh "$GITHUB_WORKSPACE/bin/ofd_cuda" /tmp/cuda-h5post
 
+      # コマンドラインの扱い : 値の無い -out / -p で落ちないこと、誤った入力が 0 以外で終わること
+      # (data/sample/cli_check.sh)
+      - name: Validation test — command line (ofd_cuda, CPU execution mode)
+        env:
+          OFD_ARGS: -cpu
+        run: sh data/sample/cli_check.sh "$GITHUB_WORKSPACE/bin/ofd_cuda" /tmp/cuda-cli
+
       # CUDA 版も -vector を受け付ける (cuda/update*.cu が VECTOR を見て
       # 係数配列と材料 ID 参照を切り替える)。-cpu 実行なのでカーネル起動
       # 構成は踏まないが、係数の展開と使い方の整合は判定できる。
@@ -858,6 +889,14 @@ jobs:
           OFD_LAUNCHER: mpirun --oversubscribe -n 2
           OFD_ARGS: -cpu -p 1 1 2
         run: sh data/sample/hdf5_post_check.sh "$GITHUB_WORKSPACE/bin/ofd_cuda_mpi" /tmp/cuda-mpi-h5post
+
+      # コマンドラインの扱い : 値の無い -out / -p で落ちないこと、誤った入力が 0 以外で終わること
+      # (data/sample/cli_check.sh)
+      - name: Validation test — command line (ofd_cuda_mpi, 2 processes)
+        env:
+          OFD_LAUNCHER: mpirun --oversubscribe -n 2
+          OFD_ARGS: -cpu -p 1 1 2
+        run: sh data/sample/cli_check.sh "$GITHUB_WORKSPACE/bin/ofd_cuda_mpi" /tmp/cuda-mpi-cli
 
       # GPU カーネルの実行。上の検証はすべて -cpu でカーネルを通らないので、.cu を CUDA の
       # 代用層 (tests/gpu_emu/) と一緒に C++ としてビルドし、HDM 相当で走らせて -cpu と比べる

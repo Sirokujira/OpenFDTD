@@ -34,6 +34,7 @@ sh data/sample/slab_loss_check.sh        "$PWD/bin/ofd" /tmp/slab-loss     # 発
 sh data/sample/hdf5_post_check.sh        "$PWD/bin/ofd" /tmp/h5post-check  # ofd_post -h5 が ofd.out と同じ出力
 sh data/sample/thread_check.sh          "$PWD/bin/ofd" /tmp/thread-check  # -n 1 と -n 4 でログが一致 (OpenMP の競合)
 sh data/sample/datalib_check.sh         "$PWD/bin/ofd" /tmp/datalib-check  # datalib (.ofd を作る C API) のサンプルが手書きの .ofd と同じ結果
+sh data/sample/cli_check.sh             "$PWD/bin/ofd" /tmp/cli-check     # 引数の誤り・無い入力で落ちないこと、終了コード (ofd / ofd_post)
 sh data/sample/decomp_check.sh          "$PWD/bin/ofd_mpi" /tmp/decomp-check  # MPI の分割 (x/y/z/2x2x2) で 1 プロセスと一致
 # Python 版 (pip install -r python/requirements.txt pytest)
 (cd python && python -m pytest) && python python/tests/compare_c.py bin/ofd /tmp/compare-c  # C 版と結果が一致

@@ -447,6 +447,16 @@ MPI / CUDA の書き手 (集約後の配列) も含みます。HDF5 の出力を
 使えません。`/post` は gzip で圧縮して書くので、ファイルの増え方は dipole で 12%
 (5.2 → 5.9 MB) です。
 
+### コマンドラインの扱い
+
+```sh
+sh data/sample/cli_check.sh /path/to/bin/ofd /tmp/cli
+```
+
+誤った引数や入力で落ちないことと、終了コード (正常なら 0、入力の誤りなら 0 以外) を
+`ofd` / `ofd_mpi` / `ofd_cuda` / `ofd_cuda_mpi` と `ofd_post` で確かめます。行末に置いた
+値の無い `-out` や `-p` は無視します (以前は落ちていました)。
+
 ### スレッド数による結果の不変性
 
 ```sh

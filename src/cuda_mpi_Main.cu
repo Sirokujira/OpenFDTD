@@ -178,9 +178,11 @@ static void args(int argc, char *argv[],
 	while (--argc) {
 		++argv;
 		if (!strcmp(*argv, "-hosts")) {
-			if (--argc) {
+			if (argc > 1) {
+				argc--;
 				*nhost = atoi(*++argv);
 				if (*nhost < 1) *nhost = 1;
+				if (*nhost > 256) *nhost = 256;  // ndevice[] の大きさ
 				//ndevice = (int *)malloc(*nhost * sizeof(int));
 				for (int ihost = 0; ihost < *nhost; ihost++) {
 					if (argc > 1) {
@@ -206,9 +208,9 @@ static void args(int argc, char *argv[],
 			UM = 1;
 		}
 		else if (!strcmp(*argv, "-p")) {
-			if (--argc) Npx = atoi(*++argv);
-			if (--argc) Npy = atoi(*++argv);
-			if (--argc) Npz = atoi(*++argv);
+			if (argc > 1) {argc--; Npx = atoi(*++argv);}
+			if (argc > 1) {argc--; Npy = atoi(*++argv);}
+			if (argc > 1) {argc--; Npz = atoi(*++argv);}
 		}
 		else if (!strcmp(*argv, "-no-vector")) {
 			VECTOR = 0;
@@ -220,8 +222,10 @@ static void args(int argc, char *argv[],
 			*prompt = 1;
 		}
 		else if (!strcmp(*argv, "-out")) {
-			argc--;
-			strcpy(fn_out, *++argv);
+			if (argc > 1) {  // 値が無ければ無視する
+				argc--;
+				strcpy(fn_out, *++argv);
+			}
 		}
 		else if (!strcmp(*argv, "--help")) {
 			if (commRank == 0) {
