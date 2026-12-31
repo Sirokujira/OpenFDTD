@@ -30,7 +30,10 @@
 #   成分の間の交換の順序 (mpi/solve.c) を通る。x だけ半分では Ey が対称性で 0 になり、
 #   Ey の交換を省いても見えなかった) /
 #   near_cross (vector_lossy_pw に、分割面が交わる線を通る 3 面の磁界を足したもの。2 方向以上に
-#   分けたとき、集約が隣のランクの担当分を袖の値で上書きしていた。1 方向の分割では見えない)
+#   分けたとき、集約が隣のランクの担当分を袖の値で上書きしていた。1 方向の分割では見えない) /
+#   inductor (コイル負荷 load = ... L を X / Y / Z 向きに 1 つずつ、分割面の上と片側だけに置いたもの。
+#   rank 0 が読んだ値を mpi/comm.c の comm_broadcast() が配る。ほかのサンプルにはコイルが無い。
+#   セルの大きさを方向ごとに変えて、dx / dy / dz の取り違えも見えるようにしている)
 #
 # 使い方 : decomp_check.sh <ソルバー(絶対パス)> [作業ディレクトリ]
 #
@@ -122,7 +125,7 @@ conv_same() {
 }
 
 status=0
-for b in dipole sphere dipole_couple loop_load pbc pbc_yz pml_reflection vector_lossy_pw thermal_slab tpa_half near_cross; do
+for b in dipole sphere dipole_couple loop_load pbc pbc_yz pml_reflection vector_lossy_pw thermal_slab tpa_half near_cross inductor; do
 	ref=""
 	OLDIFS=$IFS
 	IFS=';'
@@ -143,6 +146,26 @@ for b in dipole sphere dipole_couple loop_load pbc pbc_yz pml_reflection vector_
 		elif [ "$b" = "near_cross" ]; then
 			sed -e 's/^solver = .*/solver = 100 50 1e-3/' -e '/^end/d' "$SRCDIR/vector_lossy_pw.ofd" > "$d/run.ofd"
 			printf 'plotnear2d = H X 0\nplotnear2d = H Y 0\nplotnear2d = H Z 0\nend\n' >> "$d/run.ofd"
+		elif [ "$b" = "inductor" ]; then
+			cat > "$d/run.ofd" <<'EOS'
+OpenFDTD 4 2
+title = inductor
+xmesh = -0.03 12 0.03
+ymesh = -0.03 10 0.03
+zmesh = -0.03 14 0.03
+feed = Z 0.0051 0.0001 0.0024 1 0 50
+load = X 0.0024 0.0001 0.0001 L 2e-9
+load = Y 0.0099 0.0031 0.0001 L 5e-9
+load = Z 0.0001 0.0001 -0.0024 L 1e-8
+load = Z -0.0149 0.0001 0.0024 L 3e-9
+point = Z -0.0099 0.0001 0.0024
+frequency1 = 2e9 4e9 4
+frequency2 = 3e9 3e9 0
+solver = 300 50 0
+plotpoint = 1
+plotnear2d = E Z 0
+end
+EOS
 		else
 			cp "$SRCDIR/$b.ofd" "$d/run.ofd"
 		fi
