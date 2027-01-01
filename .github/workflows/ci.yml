@@ -359,33 +359,13 @@ jobs:
 
       # TPA (二光子吸収) : 振幅 3 点を掃引し解析解 T=1/(1+β I0 L) と比較 (±7%)
       # (期待値の導出は data/sample/tpa_slab.ofd のコメント参照)
+      # 電界が Y / Z 向きの場合も見る。build-cpu と同じスクリプトを Git Bash で回す
       - name: Validation test — TPA slab
-        run: |
-          $cases = @(@("5.0e7", 0.882830), @("1.0e8", 0.653217), @("1.5e8", 0.455687))
-          $src = Get-Content data/sample/tpa_slab.ofd
-          New-Item -ItemType Directory -Force smoke-tpa | Out-Null
-          Set-Location smoke-tpa
-          $fail = $false
-          foreach ($c in $cases) {
-            $amp = $c[0]; $texp = [double]$c[1]
-            ($src -replace '^waveamp = .*', "waveamp = $amp") | Set-Content tpa_run.ofd
-            & "$env:GITHUB_WORKSPACE\bin\ofd.exe" -n 2 tpa_run.ofd | Out-Null
-            if ($LASTEXITCODE -ne 0) { Write-Error "ofd failed (waveamp=$amp)"; exit 1 }
-            $line = (Select-String -Path ofd.log -Pattern "TPA: transmission").Line | Select-Object -Last 1
-            if (-not $line) { Write-Error "no 'TPA: transmission' line in ofd.log"; exit 1 }
-            $t = [double](($line -split ' ')[3])
-            $err = [math]::Abs(($t - $texp) / $texp)
-            Write-Host ("waveamp={0} T_fdtd={1} T_analytic={2} err={3:P2}" -f $amp, $t, $texp, $err)
-            if ($err -gt 0.07) { $fail = $true }
-          }
-          Set-Location ..
-          if ($fail) { Write-Error "TPA validation failed (tolerance 7%)"; exit 1 }
-          Write-Host "TPA validation passed (tolerance 7%)"
+        shell: bash
+        run: sh data/sample/tpa_slab_check.sh "$GITHUB_WORKSPACE/bin/ofd.exe" smoke-tpa
 
       # ベクトル化更新経路 (-vector) と通常経路の一致。
-      # 判定は「同じ入力を 2 つの経路で流して結果を突き合わせる」だけで、
-      # 期待値を持たない (TPA のように OS ごとに書き直す必要が無い) ので、
-      # PowerShell へ移植せず Git Bash でそのまま .sh を回す。
+      # 「同じ入力を 2 つの経路で流して結果を突き合わせる」判定。
       # h5diff は vcpkg の静的ビルドで PATH に来ないが、スクリプトが
       # command -v で見て無ければ ofd.log の比較だけに落とす。
       - name: Validation test — vector / no-vector consistency

@@ -62,14 +62,15 @@ for pair in "5.0e7 0.882830" "1.0e8 0.653217" "1.5e8 0.455687"; do
 done
 
 # 座標軸の入れ替え : (x, y, z) -> (y, z, x) と (z, x, y)
+# (Windows では .ofd が CRLF で取り出されるので、行末の値を動かす前に CR を取る)
 for e in Y Z; do
 	if [ "$e" = Y ]; then
-		awk '/^geometry/ { print "geometry =", $3, $4, $9, $10, $5, $6, $7, $8; next } { print }' "$SRC" |
+		awk '{ sub(/\r$/, "") } /^geometry/ { print "geometry =", $3, $4, $9, $10, $5, $6, $7, $8; next } { print }' "$SRC" |
 		sed -e 's/^xmesh/new_y/' -e 's/^ymesh/new_z/' -e 's/^zmesh/xmesh/' -e 's/^new_y/ymesh/' -e 's/^new_z/zmesh/' \
 		    -e 's/^planewave = .*/planewave = 90 180 2/' -e 's/^pbc = .*/pbc = 0 1 1/' \
 		    -e 's/^point = .*/point = Y 3.0e-6 0.2e-6 0.2e-6 +X/' > "$WORK/tpa_run.ofd"
 	else
-		awk '/^geometry/ { print "geometry =", $3, $4, $7, $8, $9, $10, $5, $6; next } { print }' "$SRC" |
+		awk '{ sub(/\r$/, "") } /^geometry/ { print "geometry =", $3, $4, $7, $8, $9, $10, $5, $6; next } { print }' "$SRC" |
 		sed -e 's/^xmesh/new_z/' -e 's/^ymesh/new_x/' -e 's/^zmesh/ymesh/' -e 's/^new_z/zmesh/' -e 's/^new_x/xmesh/' \
 		    -e 's/^planewave = .*/planewave = 90 270 1/' -e 's/^pbc = .*/pbc = 1 0 1/' \
 		    -e 's/^point = .*/point = Z 0.2e-6 3.0e-6 0.2e-6 +Y/' > "$WORK/tpa_run.ofd"

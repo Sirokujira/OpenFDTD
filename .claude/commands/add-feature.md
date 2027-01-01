@@ -43,8 +43,8 @@ argument-hint: [追加したい機能の説明]
 ## 5. 検証ケースと CI
 
 `data/sample/` に .ofd と判定スクリプトを追加し、CI の 3 ジョブすべてに
-ステップを足す。**Windows ジョブは PowerShell で判定を書き直している**ので、
-期待値の二重管理に注意 (`.claude/rules/features.md` 参照)。
+ステップを足す。**Windows ジョブは `shell: bash` を付けて同じ .sh を回す**
+(`.claude/rules/features.md` 参照)。
 
 ## 6. ドキュメント
 

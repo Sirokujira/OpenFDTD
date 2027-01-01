@@ -187,9 +187,8 @@ OFD_LAUNCHER="mpirun --oversubscribe -n 2" OFD_ARGS="-p 1 1 2" \
    見るようにしておくと、**同じスクリプト・同じ期待値のまま MPI (`mpirun -n 2`) や
    CUDA (`-cpu`) のバイナリにも掛けられる**。実装ごとに判定を書き分けないこと。
 3. CI (`.github/workflows/ci.yml`) の関係するジョブすべてにステップを足す。
-   **Windows ジョブは PowerShell なので sh スクリプトをそのまま呼べず、同じ判定を
-   PowerShell で書き直している** — 期待値を変えたら両方直すこと (現状 TPA の期待値が
-   `.sh` と `ci.yml` の PowerShell ブロックに二重管理されている)。
+   **Windows ジョブの既定は PowerShell なので、ステップに `shell: bash` を付けて
+   同じ .sh を Git Bash で回す** (判定や期待値を PowerShell で書き直さない)。
 4. 期待値は**コードとは独立な出所**にする (解析解・文献値・別実装との比較)。
    コード自身の出力を期待値にすると回帰テストにしかならない。
 
