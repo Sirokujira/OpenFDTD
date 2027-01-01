@@ -56,10 +56,8 @@ NaN になり、散乱断面積などが静かに 0 になる**。ログは "nor
    (`data/sample/tpa_slab_check.sh` が雛形)。
 3. CI (`.github/workflows/ci.yml`) の関係するジョブすべてにステップを足す
    (`build-cpu` / `build-macos` / `build-windows` / `build-mpi` / `build-cuda`)。
-   **Windows ジョブは PowerShell なので sh スクリプトをそのまま呼べず、
-   同じ判定を PowerShell で書き直している** — 期待値を変えたら両方直すこと
-   (現状 TPA の期待値が Linux/macOS の .sh と Windows の .ps1 相当ブロックに
-   二重管理されている)。
+   **Windows ジョブの既定は PowerShell なので、ステップに `shell: bash` を付けて
+   同じ .sh を Git Bash で回す** (判定や期待値を PowerShell で書き直さない)。
    判定スクリプトは `OFD_LAUNCHER` (実行ファイルの前に置くコマンド) と
    `OFD_ARGS` (追加オプション) を見るので、**同じスクリプト・同じ期待値のまま
    MPI (`mpirun -n 2`) や CUDA (`-cpu`) のバイナリにも掛けられる**。
