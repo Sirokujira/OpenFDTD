@@ -23,7 +23,7 @@ mkdir -p /tmp/smoke && cp data/sample/dipole.ofd /tmp/smoke/ && cd /tmp/smoke
 "$OLDPWD/bin/ofd" -n 2 dipole.ofd && grep "normal end" ofd.log
 
 # 検証 (いずれも解析解・厳密解との比較)
-sh data/sample/tpa_slab_check.sh        "$PWD/bin/ofd" /tmp/tpa-check      # TPA ±7%
+sh data/sample/tpa_slab_check.sh        "$PWD/bin/ofd" /tmp/tpa-check      # TPA ±7%、電界の向き X / Y / Z で一致
 sh data/sample/thermal_material_check.sh "$PWD/bin/ofd" /tmp/thermal-check # 熱解析の材料参照
 sh data/sample/sphere_rcs_check.sh       "$PWD/bin/ofd" /tmp/rcs-check     # 平面波 RCS vs Mie
 sh data/sample/pml_reflection_check.sh   "$PWD/bin/ofd" /tmp/pml-check     # PML 反射 vs 大領域の参照
